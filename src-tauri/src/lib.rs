@@ -47,6 +47,7 @@ use crate::state::{AppState, APP_VERSION};
 // Weekly Scrum replaced with YPmind (opens dedicated singleton window per Option B).
 const NAV_ITEMS: &[(&str, &str, &str)] = &[
     ("nav_home", "Home (Launcher)", "index.html"),
+    ("nav_dashboard", "Dashboard", "dashboard.html"),
     ("nav_gantt", "Gantt Chart", "gantt.html"),
     ("nav_ypmind", "YPmind", "ypmind"),
     ("nav_flow", "Weekly Flow", "flow.html"),
@@ -54,10 +55,9 @@ const NAV_ITEMS: &[(&str, &str, &str)] = &[
     ("nav_glist", "Group List", "glist.html"),
     ("nav_memo", "Memo", "memo.html"),
     ("nav_gantt_simple", "Gantt (Simple)", "gantt_simple.html"),
-    ("nav_flow_etc", "Flow (Etc)", "flow_etc.html"),
+    ("nav_flow2", "Weekly Flow2", "flow2.html"),
     ("nav_list", "List", "list.html"),
     ("nav_vv", "V&V Tracking", "v_v.html"),
-    ("nav_wcalender", "W-Calendar", "wcalender.html"),
 ];
 
 /// Folder that contains `YPmbok.exe` in release builds,
@@ -116,7 +116,7 @@ fn build_init_script(api_base: &str, bind_pmbok_shortcuts: bool) -> String {
 
   const UNSAVED_CACHE_KEYS = [
     'weekly_flow_default', 'weekly_flow_hash', 'weekly_flow_dirty',
-    'weekly_flow_etc_default', 'weekly_flow_etc_hash', 'weekly_flow_etc_dirty',
+    'weekly_flow2_default', 'weekly_flow2_hash', 'weekly_flow2_dirty',
     'gantt_default', 'gantt_hash', 'gantt_dirty',
     'gantt_simple_default', 'gantt_simple_hash', 'gantt_simple_dirty',
     'calender_data', 'calender_hash', 'calender_sticky_data', 'calender_sticky_hash',
@@ -327,7 +327,7 @@ fn build_init_script(api_base: &str, bind_pmbok_shortcuts: bool) -> String {
       const p = (window.location.pathname || '').toLowerCase();
       const isVhBody =
         p.endsWith('/flow.html') || p === 'flow.html' ||
-        p.endsWith('/flow_etc.html') || p === 'flow_etc.html' ||
+        p.endsWith('/flow2.html') || p === 'flow2.html' ||
         p.endsWith('/glist.html') || p === 'glist.html';
       return {{ isHome: isHomePage(), isVhBody: isVhBody }};
     }}
@@ -542,15 +542,61 @@ html.ypmbok-has-menubar body > .h-screen {{
       return true;
     }}
 
-    function buildMenuData() {{
-      const navEntries = [];
-      NAV_ITEMS.forEach(function(item, idx) {{
-        if (idx === 1) navEntries.push({{ sep: true }});
-        navEntries.push({{ id: item.id, label: item.label }});
+    function readLocalNavOrder() {{
+      try {{
+        const raw = localStorage.getItem('index_order_data');
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : null;
+      }} catch (_e) {{
+        return null;
+      }}
+    }}
+
+    function buildOrderedNavEntries(orderIds) {{
+      const homeItem = NAV_ITEMS.find(function(it) {{ return it.id === 'nav_home'; }});
+      const appItems = NAV_ITEMS.filter(function(it) {{ return it.id !== 'nav_home'; }});
+      const byShortId = new Map();
+      appItems.forEach(function(it) {{
+        byShortId.set(it.id.replace(/^nav_/, ''), it);
+        byShortId.set(it.id, it);
       }});
+
+      const orderedApps = [];
+      const seen = new Set();
+      if (Array.isArray(orderIds)) {{
+        orderIds.forEach(function(rawId) {{
+          const key = rawId === 'wscrum' ? 'ypmind' : String(rawId || '');
+          const found = byShortId.get(key);
+          if (found && !seen.has(found.id)) {{
+            seen.add(found.id);
+            orderedApps.push(found);
+          }}
+        }});
+      }}
+      appItems.forEach(function(it) {{
+        if (!seen.has(it.id)) {{
+          seen.add(it.id);
+          orderedApps.push(it);
+        }}
+      }});
+
+      const entries = [];
+      if (homeItem) {{
+        entries.push({{ id: homeItem.id, label: homeItem.label }});
+        entries.push({{ sep: true }});
+      }}
+      orderedApps.forEach(function(it) {{
+        entries.push({{ id: it.id, label: it.label }});
+      }});
+      return entries;
+    }}
+
+    function buildMenuData(navOrderIds) {{
       return [
-        {{ title: 'Navigation', items: navEntries }},
+        {{ key: 'nav', title: 'Navigation', items: buildOrderedNavEntries(navOrderIds) }},
         {{
+          key: 'data',
           title: 'Data',
           items: [
             {{ id: 'data_open', label: 'Open Data Folder' }},
@@ -559,6 +605,7 @@ html.ypmbok-has-menubar body > .h-screen {{
           ],
         }},
         {{
+          key: 'view',
           title: 'View',
           items: [
             {{ id: 'view_reload', label: 'Reload', shortcut: 'F5' }},
@@ -585,6 +632,7 @@ html.ypmbok-has-menubar body > .h-screen {{
       bar.setAttribute('role', 'menubar');
 
       const menuEls = [];
+      let navDropdownEl = null;
       function closeAll() {{
         for (const el of menuEls) el.classList.remove('open');
       }}
@@ -592,22 +640,9 @@ html.ypmbok-has-menubar body > .h-screen {{
         return menuEls.some(function(el) {{ return el.classList.contains('open'); }});
       }}
 
-      buildMenuData().forEach(function(group) {{
-        const wrap = document.createElement('div');
-        wrap.className = 'ym-menu';
-
-        const trigger = document.createElement('button');
-        trigger.type = 'button';
-        trigger.className = 'ym-trigger';
-        trigger.textContent = group.title;
-        trigger.setAttribute('role', 'menuitem');
-        trigger.setAttribute('aria-haspopup', 'true');
-
-        const dropdown = document.createElement('div');
-        dropdown.className = 'ym-dropdown';
-        dropdown.setAttribute('role', 'menu');
-
-        group.items.forEach(function(entry) {{
+      function fillDropdown(dropdown, items) {{
+        dropdown.innerHTML = '';
+        items.forEach(function(entry) {{
           if (entry.sep) {{
             const sep = document.createElement('div');
             sep.className = 'ym-sep';
@@ -638,16 +673,50 @@ html.ypmbok-has-menubar body > .h-screen {{
           }});
           dropdown.appendChild(btn);
         }});
+      }}
+
+      function refreshNavDropdown(orderIds) {{
+        if (!navDropdownEl) return;
+        fillDropdown(navDropdownEl, buildOrderedNavEntries(orderIds));
+      }}
+
+      const initialOrder = readLocalNavOrder();
+      buildMenuData(initialOrder).forEach(function(group) {{
+        const wrap = document.createElement('div');
+        wrap.className = 'ym-menu';
+
+        const trigger = document.createElement('button');
+        trigger.type = 'button';
+        trigger.className = 'ym-trigger';
+        trigger.textContent = group.title;
+        trigger.setAttribute('role', 'menuitem');
+        trigger.setAttribute('aria-haspopup', 'true');
+
+        const dropdown = document.createElement('div');
+        dropdown.className = 'ym-dropdown';
+        dropdown.setAttribute('role', 'menu');
+        fillDropdown(dropdown, group.items);
+        if (group.key === 'nav') navDropdownEl = dropdown;
 
         trigger.addEventListener('click', function(ev) {{
           ev.stopPropagation();
           const wasOpen = wrap.classList.contains('open');
           closeAll();
-          if (!wasOpen) wrap.classList.add('open');
+          if (!wasOpen) {{
+            if (group.key === 'nav') {{
+              const latest = readLocalNavOrder();
+              if (latest) refreshNavDropdown(latest);
+            }}
+            wrap.classList.add('open');
+          }}
         }});
         trigger.addEventListener('mouseenter', function() {{
           if (anyOpen() && !wrap.classList.contains('open')) {{
             closeAll();
+            if (group.key === 'nav') {{
+              const latest = readLocalNavOrder();
+              if (latest) refreshNavDropdown(latest);
+            }}
             wrap.classList.add('open');
           }}
         }});
@@ -656,6 +725,26 @@ html.ypmbok-has-menubar body > .h-screen {{
         wrap.appendChild(dropdown);
         menuEls.push(wrap);
         bar.appendChild(wrap);
+      }});
+
+      if (!initialOrder) {{
+        fetch('/index.json?_t=' + Date.now(), {{ cache: 'no-store' }})
+          .then(function(res) {{ return res.ok ? res.json() : null; }})
+          .then(function(data) {{
+            if (Array.isArray(data) && !readLocalNavOrder()) {{
+              refreshNavDropdown(data);
+            }}
+          }})
+          .catch(function() {{}});
+      }}
+
+      window.addEventListener('ypmbok-nav-order-changed', function(ev) {{
+        if (Array.isArray(ev.detail)) refreshNavDropdown(ev.detail);
+      }});
+      window.addEventListener('storage', function(ev) {{
+        if (ev.key === 'index_order_data') {{
+          refreshNavDropdown(readLocalNavOrder());
+        }}
       }});
 
       const homeBtn = document.createElement('button');

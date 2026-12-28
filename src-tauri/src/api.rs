@@ -301,8 +301,8 @@ async fn save_flow(State(s): State<Arc<AppState>>, Json(d): Json<Value>) -> Resp
     save_json_file(s, "default_flow.json", d, validate_members).await
 }
 
-async fn save_flow_etc(State(s): State<Arc<AppState>>, Json(d): Json<Value>) -> Response {
-    save_json_file(s, "default_flow_etc.json", d, validate_members).await
+async fn save_flow2(State(s): State<Arc<AppState>>, Json(d): Json<Value>) -> Response {
+    save_json_file(s, "default_flow2.json", d, validate_members).await
 }
 
 async fn save_gantt(State(s): State<Arc<AppState>>, Json(d): Json<Value>) -> Response {
@@ -833,7 +833,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/save_calendar_sticky", post(save_calendar_sticky))
         .route("/api/save-calendar-sticky", put(save_calendar_sticky))
         .route("/api/save", put(save_flow))
-        .route("/api/save-etc", put(save_flow_etc))
+        .route("/api/save-flow2", put(save_flow2))
         .route("/api/save-gantt", put(save_gantt))
         .route("/api/save-gantt-simple", put(save_gantt_simple))
         .route("/api/save-glist", put(save_glist))

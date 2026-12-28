@@ -17,7 +17,7 @@
 | Gantt Chart | `gantt.html` | WBS/간트 차트, PNG 이미지 저장, GROUP(각진 바) vs TASK/ITEM(둥근 pill 바, 상·하 10% 슬림) 구분 | `default.json` | `PUT /api/save-gantt` |
 | YPmind | `ypmind.html` | 마인드맵 편집, PDF/MD/JSON/Excel/Flow 연동, 다중 창 실행, Level 1 노드별 연결선 색상 구분 | `.last_mindmap.json`, `ypimg/` | `POST /api/last-mindmap`, `POST /api/ypimg` |
 | Weekly Flow | `flow.html` | 주차별 업무 흐름 관리, 일정 초과 강조 표시, 상태별 연결선/화살표(완료: 녹색, 초과: 빨간색, 선택: 노란색) | `default_flow.json` | `PUT /api/save` |
-| Flow (Etc) | `flow_etc.html` | 보조 업무 흐름 관리 (`flow.html`과 동일한 일정 초과/연결선 색상 및 클릭 선택 동작) | `default_flow_etc.json` | `PUT /api/save-etc` |
+| Weekly Flow2 | `flow2.html` | 보조 업무 흐름 관리 (`flow.html`과 동일한 일정 초과/연결선 색상 및 클릭 선택 동작) | `default_flow2.json` | `PUT /api/save-flow2` |
 | Calendar | `calender.html` | 월간 일정 및 스티키 메모 | `default_calendar.json`, `calender_sticky.json` | `PUT /api/save-calendar`, `PUT /api/save-calendar-sticky` |
 | W-Calendar | `wcalender.html` | 주간/월간 메모 (홈 화면 `APPLICATIONS` 타이틀 클릭으로 진입) | `default_wcalendar.json` | `PUT /api/save-wcalendar` |
 | Group List | `glist.html` | 그룹형 목록/노트 관리 및 PDF 내보내기 | `default_glist.json` | `PUT /api/save-glist` |
@@ -28,7 +28,7 @@
 
 ### 저장·초기화 동작 원칙
 - **기본 JSON 부재 시 동일 초기화**: `YPmbok.exe`(HTTP `404`)와 HTML 직접 실행(`file://`) 모두 동일한 초기값으로 시작합니다. (예: Gantt는 오늘 기준 이번 주 월~금 `Sample Project -> Sample Group -> Sample Task -> Sample Item`)
-- **미저장 세션 캐시**: `YPmbok.exe` 실행 중 다른 앱을 다녀올 때는 `flow.html`, `flow_etc.html`의 미저장/불러온 변경분이 유지되며, 앱을 종료 후 재실행하거나 데이터 폴더를 변경/초기화하면 `window.__YPMBOK_SESSION_ID__` 비교를 통해 미저장 `localStorage` 캐시가 일괄 정리됩니다.
+- **미저장 세션 캐시**: `YPmbok.exe` 실행 중 다른 앱을 다녀올 때는 `flow.html`, `flow2.html`의 미저장/불러온 변경분이 유지되며, 앱을 종료 후 재실행하거나 데이터 폴더를 변경/초기화하면 `window.__YPMBOK_SESSION_ID__` 비교를 통해 미저장 `localStorage` 캐시가 일괄 정리됩니다.
 - **네이티브 저장 대화상자**: `YPmbok.exe`에서는 `window.__PMBOK_SAVE_FILE__`(텍스트/JSON/JS/HTML) 및 `window.__PMBOK_SAVE_DATA_URL__`(PNG 이미지)을 통해 Windows 저장 대화상자를 사용합니다.
 - **미니멀 피드백**: 저장/내보내기 완료 시 팝업이나 체크 이모지 토스트를 띄우지 않고, 실패 시에만 간결한 오류 메시지를 표시합니다.
 
