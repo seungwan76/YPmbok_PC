@@ -312,7 +312,7 @@
         window.currentBarMap = {};
         window.currentChartLabels = { items: new Map(), summaries: new Map(), projects: new Map() };
         window.pendingFocusItemId = null;
-        window.currentPxPerWorkDay = 25;
+        window.currentPxPerCalDay = 25;
         window.ganttChartZoom = 1.0;
         try {
             const savedZoom = parseFloat(localStorage.getItem('gantt_chart_zoom'));
@@ -802,6 +802,39 @@
                 cur.setDate(cur.getDate() + 1); 
             }
             return count;
+        }
+
+        function getCalendarDaysDiff(startDate, endDate) {
+            const s = parseLocalDate(startDate);
+            const e = parseLocalDate(endDate);
+            if (!s || !e) return 0;
+            const sUtc = Date.UTC(s.getFullYear(), s.getMonth(), s.getDate());
+            const eUtc = Date.UTC(e.getFullYear(), e.getMonth(), e.getDate());
+            return Math.round((eUtc - sUtc) / 86400000);
+        }
+
+        function addCalendarDays(dateInput, delta) {
+            const d = parseLocalDate(dateInput);
+            if (!d) return null;
+            return new Date(d.getFullYear(), d.getMonth(), d.getDate() + Math.trunc(Number(delta) || 0));
+        }
+
+        function getLastWorkingDayOnOrBefore(dateInput) {
+            const d = parseLocalDate(dateInput);
+            if (!d) return null;
+            const cur = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+            while (cur.getDay() === 0 || cur.getDay() === 6) {
+                cur.setDate(cur.getDate() - 1);
+            }
+            return cur;
+        }
+
+        // Mermaid excludes weekends adjusts endTime while keeping a linear calendar-day axis,
+        // so the rendered right edge equals the day boundary immediately after the last working day.
+        function getMermaidRenderEndDate(startDate, durationInput) {
+            const endWork = getWorkEndDate(startDate, durationInput);
+            if (!endWork) return null;
+            return new Date(endWork.getFullYear(), endWork.getMonth(), endWork.getDate() + 1);
         }
 
         // --- 3. 이미지 모달 조작 함수들 (확대/축소/이동) ---
@@ -1843,39 +1876,33 @@
                 const todayLocal = parseLocalDate(new Date());
                 const padStartBar = barMap['dummy_global_padding'];
                 const padEndBar = barMap['dummy_global_padding_end'];
-                const padStartWorkD = getFirstWorkingDayOnOrAfter(actualMinD);
-                const padEndWorkD = getFirstWorkingDayOnOrAfter(actualMaxD);
 
-                let pxPerWorkDay = cfg.dayWidth;
+                // Mermaid time axis is strictly linear in calendar days (Sat/Sun included).
+                // Derive exact px/calendar-day directly from the two anchor padding bars.
+                let pxPerCalDay = cfg.dayWidth;
                 let todayX = null;
 
-                if (padStartBar && padEndBar && padStartWorkD && padEndWorkD) {
+                if (padStartBar && padEndBar) {
                     const xStart = parseFloat(padStartBar.getAttribute('x'));
                     const xEnd = parseFloat(padEndBar.getAttribute('x'));
                     const wStart = parseFloat(padStartBar.getAttribute('width')) || cfg.dayWidth;
-                    const diffWorkDays = getWorkingDaysCount(padStartWorkD, padEndWorkD) - 1;
-                    if (!isNaN(xStart) && !isNaN(xEnd) && diffWorkDays > 0 && xEnd > xStart) {
-                        pxPerWorkDay = (xEnd - xStart) / diffWorkDays;
+                    const diffCalDays = getCalendarDaysDiff(actualMinD, actualMaxD);
+                    if (!isNaN(xStart) && !isNaN(xEnd) && diffCalDays > 0 && xEnd > xStart) {
+                        pxPerCalDay = (xEnd - xStart) / diffCalDays;
                     } else if (wStart > 0) {
-                        pxPerWorkDay = wStart;
+                        pxPerCalDay = wStart;
                     }
                     if (!isNaN(xStart) && todayLocal) {
-                        let workOffset = 0;
+                        // 주말인 경우 직전 금요일 우측 경계(토요일 00:00 선)에 표시
+                        let todayAnchor = todayLocal;
                         if (todayLocal.getDay() === 0 || todayLocal.getDay() === 6) {
-                            // 주말인 경우 직전 금요일 우측 경계에 표시
-                            const prevFri = shiftWorkingDays(todayLocal, -1);
-                            if (prevFri && prevFri >= padStartWorkD) {
-                                workOffset = getWorkingDaysCount(padStartWorkD, prevFri);
-                            }
-                        } else if (todayLocal >= padStartWorkD) {
-                            workOffset = getWorkingDaysCount(padStartWorkD, todayLocal) - 1;
-                        } else {
-                            workOffset = -(getWorkingDaysCount(todayLocal, padStartWorkD) - 1);
+                            const prevFri = getLastWorkingDayOnOrBefore(todayLocal);
+                            if (prevFri) todayAnchor = addCalendarDays(prevFri, 1) || todayLocal;
                         }
-                        todayX = xStart + workOffset * pxPerWorkDay;
+                        todayX = xStart + getCalendarDaysDiff(actualMinD, todayAnchor) * pxPerCalDay;
                     }
                 }
-                window.currentPxPerWorkDay = Math.max(1, pxPerWorkDay);
+                window.currentPxPerCalDay = Math.max(0.5, pxPerCalDay);
 
                 if (todayX !== null && todayLocal && todayX >= LEFT_PADDING - 5 && todayX <= fixedWidth + 20) {
                     const svgViewBox = svgEl.viewBox && svgEl.viewBox.baseVal ? svgEl.viewBox.baseVal : null;
@@ -2072,19 +2099,19 @@
                         todayEndObj.setDate(todayEndObj.getDate() + 7);
                         const actualMaxD = maxD ? new Date(Math.max(maxD.getTime(), todayEndObj.getTime())) : todayEndObj;
                         
-                        const totalWorkDays = getWorkingDaysCount(actualMinD, actualMaxD);
-                        let pxPerDay = cfg.dayWidth;
-                        if (totalWorkDays > 0) {
+                        const totalCalDays = getCalendarDaysDiff(actualMinD, actualMaxD);
+                        let pxPerCalDay = window.currentPxPerCalDay || cfg.dayWidth;
+                        if (totalCalDays > 0 && !window.currentPxPerCalDay) {
                             const scrollFixedWidth = computeChartWidth(actualMinD, actualMaxD);
-                            pxPerDay = (scrollFixedWidth - LEFT_PADDING - 35) / totalWorkDays;
+                            pxPerCalDay = (scrollFixedWidth - LEFT_PADDING - 35) / totalCalDays;
                         }
                         
-                        // 차트 시작점(actualMinD)부터 타겟 날짜까지의 작업일수
-                        const daysOffset = Math.max(0, getWorkingDaysCount(actualMinD, targetDateObj) - 1);
+                        // 차트 시작점(actualMinD)부터 타겟 날짜까지의 달력 일수 (Mermaid 선형 축 기준)
+                        const daysOffset = Math.max(0, getCalendarDaysDiff(actualMinD, targetDateObj));
                         const zoom = window.ganttChartZoom || 1;
                         
                         // 타겟 날짜의 X 좌표 (SVG 내부 기준 * 배율)
-                        const targetX = (35 + (daysOffset * pxPerDay) + LEFT_PADDING) * zoom;
+                        const targetX = (35 + (daysOffset * pxPerCalDay) + LEFT_PADDING) * zoom;
                         
                         // 화면 중앙에 오도록 scrollLeft 계산
                         const viewportWidth = scrollViewport.clientWidth || 800;
@@ -2122,7 +2149,16 @@
 
             const origStartDate = getFirstWorkingDayOnOrAfter(item.start || new Date());
             const origDuration = Math.max(1, parseInt(item.duration, 10) || 1);
-            const pxPerDay = Math.max(1, window.currentPxPerWorkDay || getViewConfig().dayWidth);
+            const origEndWorkDate = getWorkEndDate(origStartDate, origDuration) || origStartDate;
+            const origRenderEndDate = getMermaidRenderEndDate(origStartDate, origDuration) || addCalendarDays(origStartDate, 1);
+            const origBarH = parseFloat(barEl.getAttribute('height')) || 0;
+            const pxPerCalDay = Math.max(0.5, window.currentPxPerCalDay || getViewConfig().dayWidth);
+            const svgEl = barEl.ownerSVGElement;
+            const svgRect = svgEl ? svgEl.getBoundingClientRect() : null;
+            const svgVb = (svgEl && svgEl.viewBox && svgEl.viewBox.baseVal) ? svgEl.viewBox.baseVal : null;
+            const svgScaleX = (svgVb && svgVb.width > 0 && svgRect && svgRect.width > 0)
+                ? (svgRect.width / svgVb.width)
+                : (window.ganttChartZoom || 1);
             const startClientX = e.clientX;
             const tooltip = document.getElementById('drag-date-tooltip');
 
@@ -2148,32 +2184,62 @@
             const onMove = (me) => {
                 const deltaX = me.clientX - startClientX;
                 if (Math.abs(deltaX) > 3) moved = true;
-                const zoom = window.ganttChartZoom || 1;
-                const deltaWorkDays = Math.round(deltaX / Math.max(0.5, pxPerDay * zoom));
+                // Map screen pixels directly to SVG calendar-day gridlines (1:1 with visible ticks)
+                const deltaSvgX = deltaX / Math.max(0.1, svgScaleX);
+                const deltaCalDays = Math.round(deltaSvgX / pxPerCalDay);
 
                 let previewX = origX;
                 let previewW = origW;
 
                 if (mode === 'move') {
-                    nextStartDate = shiftWorkingDays(origStartDate, deltaWorkDays) || origStartDate;
+                    let candidate = addCalendarDays(origStartDate, deltaCalDays) || origStartDate;
+                    if (candidate.getDay() === 0 || candidate.getDay() === 6) {
+                        candidate = deltaCalDays < 0
+                            ? (getLastWorkingDayOnOrBefore(candidate) || origStartDate)
+                            : (getFirstWorkingDayOnOrAfter(candidate) || origStartDate);
+                    }
+                    nextStartDate = candidate;
                     nextDuration = origDuration;
-                    previewX = origX + deltaWorkDays * pxPerDay;
-                    previewW = origW;
+                    const previewEnd = getMermaidRenderEndDate(nextStartDate, nextDuration);
+                    previewX = origX + getCalendarDaysDiff(origStartDate, nextStartDate) * pxPerCalDay;
+                    previewW = previewEnd
+                        ? Math.max(pxPerCalDay, getCalendarDaysDiff(nextStartDate, previewEnd) * pxPerCalDay)
+                        : origW;
                 } else if (mode === 'resize-start') {
-                    const clampedDelta = Math.min(origDuration - 1, deltaWorkDays);
-                    nextStartDate = shiftWorkingDays(origStartDate, clampedDelta) || origStartDate;
-                    nextDuration = Math.max(1, origDuration - clampedDelta);
-                    previewX = origX + clampedDelta * pxPerDay;
-                    previewW = Math.max(pxPerDay, origW - clampedDelta * pxPerDay);
+                    let candidate = addCalendarDays(origStartDate, deltaCalDays) || origStartDate;
+                    if (candidate.getDay() === 0 || candidate.getDay() === 6) {
+                        candidate = deltaCalDays < 0
+                            ? (getLastWorkingDayOnOrBefore(candidate) || origStartDate)
+                            : (getFirstWorkingDayOnOrAfter(candidate) || origStartDate);
+                    }
+                    if (candidate > origEndWorkDate) candidate = new Date(origEndWorkDate);
+                    nextStartDate = candidate;
+                    nextDuration = Math.max(1, getWorkingDaysCount(nextStartDate, origEndWorkDate));
+                    previewX = origX + getCalendarDaysDiff(origStartDate, nextStartDate) * pxPerCalDay;
+                    previewW = Math.max(pxPerCalDay, getCalendarDaysDiff(nextStartDate, origRenderEndDate) * pxPerCalDay);
                 } else if (mode === 'resize-end') {
                     nextStartDate = origStartDate;
-                    nextDuration = Math.max(1, origDuration + deltaWorkDays);
+                    const targetEndBoundary = addCalendarDays(origRenderEndDate, deltaCalDays) || origRenderEndDate;
+                    const targetEndInclusive = addCalendarDays(targetEndBoundary, -1) || origStartDate;
+                    if (targetEndInclusive <= origStartDate) {
+                        nextDuration = 1;
+                    } else {
+                        nextDuration = Math.max(1, getWorkingDaysCount(origStartDate, targetEndInclusive));
+                    }
+                    const previewEnd = getMermaidRenderEndDate(origStartDate, nextDuration);
                     previewX = origX;
-                    previewW = Math.max(pxPerDay, origW + deltaWorkDays * pxPerDay);
+                    previewW = previewEnd
+                        ? Math.max(pxPerCalDay, getCalendarDaysDiff(origStartDate, previewEnd) * pxPerCalDay)
+                        : origW;
                 }
 
                 barEl.setAttribute('x', previewX.toString());
                 barEl.setAttribute('width', previewW.toString());
+                if (origBarH > 0) {
+                    const pr = Math.max(0, Math.min(origBarH / 2, previewW / 2)).toFixed(1);
+                    barEl.setAttribute('rx', pr);
+                    barEl.setAttribute('ry', pr);
+                }
                 if (textEl) {
                     textEl.setAttribute('x', (previewX + previewW / 2).toString());
                 }

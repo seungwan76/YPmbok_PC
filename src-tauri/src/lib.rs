@@ -33,10 +33,8 @@ fn reload_all_ypmind_windows(app: &AppHandle) {
 }
 use std::sync::Arc;
 use tauri::{
-    menu::{Menu, MenuItem, PredefinedMenuItem, Submenu},
-    webview::DownloadEvent,
-    AppHandle, Manager, RunEvent, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
-    WindowEvent,
+    webview::DownloadEvent, AppHandle, Manager, RunEvent, State, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder, WindowEvent,
 };
 use tokio::sync::oneshot;
 
@@ -101,8 +99,15 @@ fn build_init_script(api_base: &str, bind_pmbok_shortcuts: bool) -> String {
     let encoded_sid =
         serde_json::to_string(current_session_id()).unwrap_or_else(|_| "\"\"".to_string());
     let shortcuts_flag = if bind_pmbok_shortcuts { "true" } else { "false" };
+    let nav_items_json = serde_json::to_string(
+        &NAV_ITEMS
+            .iter()
+            .map(|(id, label, page)| json!({ "id": id, "label": label, "page": page }))
+            .collect::<Vec<_>>(),
+    )
+    .unwrap_or_else(|_| "[]".to_string());
     format!(
-        r#"(function() {{
+        r##"(function() {{
   const apiBase = {encoded};
   const sessionId = {encoded_sid};
   window.__PMBOK_API_BASE__ = apiBase;
@@ -301,7 +306,397 @@ fn build_init_script(api_base: &str, bind_pmbok_shortcuts: bool) -> String {
       true
     );
   }}
-}})();"#
+
+  if ({shortcuts_flag} && !window.__YPMBOK_MENUBAR_INIT__) {{
+    window.__YPMBOK_MENUBAR_INIT__ = true;
+    const NAV_ITEMS = {nav_items_json};
+
+    function invokeMenuAction(action) {{
+      try {{
+        const invoke = getTauriInvoke();
+        if (invoke) invoke('menu_action', {{ action: action }});
+      }} catch (_e) {{}}
+    }}
+
+    function isHomePage() {{
+      const p = (window.location.pathname || '').toLowerCase();
+      return p === '/' || p === '' || p.endsWith('/index.html') || p === 'index.html';
+    }}
+
+    function getPageFlags() {{
+      const p = (window.location.pathname || '').toLowerCase();
+      const isVhBody =
+        p.endsWith('/flow.html') || p === 'flow.html' ||
+        p.endsWith('/flow_etc.html') || p === 'flow_etc.html' ||
+        p.endsWith('/glist.html') || p === 'glist.html';
+      return {{ isHome: isHomePage(), isVhBody: isVhBody }};
+    }}
+
+    const MENUBAR_CSS = `
+html.ypmbok-has-menubar {{
+  padding-top: 28px !important;
+  box-sizing: border-box !important;
+  scroll-padding-top: 28px !important;
+}}
+html.ypmbok-has-menubar body {{
+  box-sizing: border-box !important;
+}}
+html.ypmbok-has-menubar[data-ypmbok-home="1"] body {{
+  min-height: calc(100vh - 28px) !important;
+}}
+html.ypmbok-has-menubar[data-ypmbok-vh-body="1"] body {{
+  height: calc(100vh - 28px) !important;
+  min-height: calc(100vh - 28px) !important;
+}}
+html.ypmbok-has-menubar body.fixed {{
+  top: 28px !important;
+  height: calc(100vh - 28px) !important;
+}}
+html.ypmbok-has-menubar body.h-screen,
+html.ypmbok-has-menubar body > .h-screen {{
+  height: calc(100vh - 28px) !important;
+}}
+#ypmbok-menubar {{
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  height: 28px !important;
+  z-index: 2147483640 !important;
+  display: flex !important;
+  align-items: center !important;
+  padding: 0 4px !important;
+  margin: 0 !important;
+  background: #1f1f1f !important;
+  border-bottom: 1px solid #2f2f2f !important;
+  color: #e5e7eb !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif !important;
+  font-size: 12.5px !important;
+  font-weight: 400 !important;
+  line-height: 1 !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  box-sizing: border-box !important;
+}}
+#ypmbok-menubar *,
+#ypmbok-menubar *::before,
+#ypmbok-menubar *::after {{
+  box-sizing: border-box !important;
+}}
+#ypmbok-menubar .ym-menu {{
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}}
+#ypmbok-menubar .ym-trigger {{
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  height: 22px !important;
+  padding: 0 8px !important;
+  margin: 0 1px !important;
+  border: none !important;
+  border-radius: 3px !important;
+  background: transparent !important;
+  color: #e5e7eb !important;
+  font-family: inherit !important;
+  font-size: 12.5px !important;
+  font-weight: 400 !important;
+  line-height: 1 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  cursor: default !important;
+  outline: none !important;
+  box-shadow: none !important;
+}}
+#ypmbok-menubar .ym-trigger:hover,
+#ypmbok-menubar .ym-menu.open .ym-trigger {{
+  background: #333333 !important;
+  color: #ffffff !important;
+}}
+#ypmbok-menubar .ym-dropdown {{
+  display: none !important;
+  position: absolute !important;
+  top: calc(100% + 1px) !important;
+  left: 0 !important;
+  min-width: 215px !important;
+  padding: 4px !important;
+  margin: 0 !important;
+  background: #252526 !important;
+  border: 1px solid #3c3c3c !important;
+  border-radius: 5px !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45) !important;
+  z-index: 2147483641 !important;
+}}
+#ypmbok-menubar .ym-menu.open .ym-dropdown {{
+  display: block !important;
+}}
+#ypmbok-menubar .ym-item {{
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 20px !important;
+  width: 100% !important;
+  padding: 6px 10px !important;
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 3px !important;
+  background: transparent !important;
+  color: #e5e7eb !important;
+  font-family: inherit !important;
+  font-size: 12.5px !important;
+  font-weight: 400 !important;
+  line-height: 1.2 !important;
+  text-align: left !important;
+  text-transform: none !important;
+  white-space: nowrap !important;
+  cursor: default !important;
+  outline: none !important;
+  box-shadow: none !important;
+}}
+#ypmbok-menubar .ym-item:hover,
+#ypmbok-menubar .ym-item:focus-visible {{
+  background: #094771 !important;
+  color: #ffffff !important;
+}}
+#ypmbok-menubar .ym-shortcut {{
+  color: #9ca3af !important;
+  font-size: 11px !important;
+}}
+#ypmbok-menubar .ym-item:hover .ym-shortcut {{
+  color: #e5e7eb !important;
+}}
+#ypmbok-menubar .ym-sep {{
+  height: 1px !important;
+  margin: 4px 6px !important;
+  padding: 0 !important;
+  background: #3c3c3c !important;
+  border: none !important;
+}}
+#ypmbok-menubar-home {{
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  margin: 0 2px 0 auto !important;
+  padding: 0 !important;
+  width: 28px !important;
+  height: 22px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border: none !important;
+  border-radius: 3px !important;
+  background: transparent !important;
+  color: #ffffff !important;
+  cursor: pointer !important;
+  outline: none !important;
+  box-shadow: none !important;
+}}
+#ypmbok-menubar-home:hover,
+#ypmbok-menubar-home:focus-visible {{
+  background: rgba(255, 255, 255, 0.14) !important;
+}}
+#ypmbok-menubar-home:active {{
+  background: rgba(255, 255, 255, 0.22) !important;
+}}
+#ypmbok-menubar-home svg {{
+  width: 15px !important;
+  height: 15px !important;
+  display: block !important;
+  stroke: #ffffff !important;
+  fill: none !important;
+}}
+@media print {{
+  #ypmbok-menubar {{ display: none !important; }}
+  html.ypmbok-has-menubar {{ padding-top: 0 !important; scroll-padding-top: 0 !important; }}
+  html.ypmbok-has-menubar[data-ypmbok-home="1"] body,
+  html.ypmbok-has-menubar[data-ypmbok-vh-body="1"] body,
+  html.ypmbok-has-menubar body.fixed,
+  html.ypmbok-has-menubar body.h-screen,
+  html.ypmbok-has-menubar body > .h-screen {{
+    top: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }}
+}}
+`;
+
+    function applyRootStyle() {{
+      const root = document.documentElement;
+      if (!root) return false;
+      root.classList.add('ypmbok-has-menubar');
+      const flags = getPageFlags();
+      if (flags.isHome) root.setAttribute('data-ypmbok-home', '1');
+      if (flags.isVhBody) root.setAttribute('data-ypmbok-vh-body', '1');
+      if (!document.getElementById('ypmbok-menubar-style')) {{
+        const style = document.createElement('style');
+        style.id = 'ypmbok-menubar-style';
+        style.textContent = MENUBAR_CSS;
+        (document.head || root).appendChild(style);
+      }}
+      return true;
+    }}
+
+    function buildMenuData() {{
+      const navEntries = [];
+      NAV_ITEMS.forEach(function(item, idx) {{
+        if (idx === 1) navEntries.push({{ sep: true }});
+        navEntries.push({{ id: item.id, label: item.label }});
+      }});
+      return [
+        {{ title: 'Navigation', items: navEntries }},
+        {{
+          title: 'Data',
+          items: [
+            {{ id: 'data_open', label: 'Open Data Folder' }},
+            {{ id: 'data_change', label: 'Change Data Folder...' }},
+            {{ id: 'data_reset', label: 'Reset to Default Folder' }},
+          ],
+        }},
+        {{
+          title: 'View',
+          items: [
+            {{ id: 'view_reload', label: 'Reload', shortcut: 'F5' }},
+            {{ id: 'view_devtools', label: 'Toggle DevTools', shortcut: 'F12' }},
+            {{ sep: true }},
+            {{ id: 'view_zoom_reset', label: 'Actual Size', shortcut: 'Ctrl+0' }},
+            {{ id: 'view_zoom_in', label: 'Zoom In', shortcut: 'Ctrl+=' }},
+            {{ id: 'view_zoom_out', label: 'Zoom Out', shortcut: 'Ctrl+-' }},
+            {{ sep: true }},
+            {{ id: 'view_fullscreen', label: 'Toggle Full Screen', shortcut: 'F11' }},
+            {{ sep: true }},
+            {{ id: 'view_export_telemetry', label: 'Export Telemetry Snapshot' }},
+          ],
+        }},
+      ];
+    }}
+
+    function mountMenubar() {{
+      applyRootStyle();
+      if (!document.body || document.getElementById('ypmbok-menubar')) return;
+
+      const bar = document.createElement('div');
+      bar.id = 'ypmbok-menubar';
+      bar.setAttribute('role', 'menubar');
+
+      const menuEls = [];
+      function closeAll() {{
+        for (const el of menuEls) el.classList.remove('open');
+      }}
+      function anyOpen() {{
+        return menuEls.some(function(el) {{ return el.classList.contains('open'); }});
+      }}
+
+      buildMenuData().forEach(function(group) {{
+        const wrap = document.createElement('div');
+        wrap.className = 'ym-menu';
+
+        const trigger = document.createElement('button');
+        trigger.type = 'button';
+        trigger.className = 'ym-trigger';
+        trigger.textContent = group.title;
+        trigger.setAttribute('role', 'menuitem');
+        trigger.setAttribute('aria-haspopup', 'true');
+
+        const dropdown = document.createElement('div');
+        dropdown.className = 'ym-dropdown';
+        dropdown.setAttribute('role', 'menu');
+
+        group.items.forEach(function(entry) {{
+          if (entry.sep) {{
+            const sep = document.createElement('div');
+            sep.className = 'ym-sep';
+            dropdown.appendChild(sep);
+            return;
+          }}
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'ym-item';
+          btn.setAttribute('role', 'menuitem');
+
+          const labelSpan = document.createElement('span');
+          labelSpan.textContent = entry.label;
+          btn.appendChild(labelSpan);
+
+          if (entry.shortcut) {{
+            const sc = document.createElement('span');
+            sc.className = 'ym-shortcut';
+            sc.textContent = entry.shortcut;
+            btn.appendChild(sc);
+          }}
+
+          btn.addEventListener('click', function(ev) {{
+            ev.stopPropagation();
+            closeAll();
+            if (entry.id === 'nav_home' && isHomePage()) return;
+            invokeMenuAction(entry.id);
+          }});
+          dropdown.appendChild(btn);
+        }});
+
+        trigger.addEventListener('click', function(ev) {{
+          ev.stopPropagation();
+          const wasOpen = wrap.classList.contains('open');
+          closeAll();
+          if (!wasOpen) wrap.classList.add('open');
+        }});
+        trigger.addEventListener('mouseenter', function() {{
+          if (anyOpen() && !wrap.classList.contains('open')) {{
+            closeAll();
+            wrap.classList.add('open');
+          }}
+        }});
+
+        wrap.appendChild(trigger);
+        wrap.appendChild(dropdown);
+        menuEls.push(wrap);
+        bar.appendChild(wrap);
+      }});
+
+      const homeBtn = document.createElement('button');
+      homeBtn.id = 'ypmbok-menubar-home';
+      homeBtn.type = 'button';
+      homeBtn.title = 'Home (Launcher)';
+      homeBtn.setAttribute('aria-label', 'Home (Launcher)');
+      homeBtn.innerHTML =
+        '<svg viewBox="0 0 24 24" stroke="#ffffff" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M3 10.5L12 3l9 7.5"></path>' +
+        '<path d="M5.5 9.5V20a1 1 0 0 0 1 1h4v-5.5a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1V21h4a1 1 0 0 0 1-1V9.5"></path>' +
+        '</svg>';
+      homeBtn.addEventListener('click', function(ev) {{
+        ev.stopPropagation();
+        closeAll();
+        if (isHomePage()) return;
+        invokeMenuAction('nav_home');
+      }});
+      bar.appendChild(homeBtn);
+
+      document.body.appendChild(bar);
+
+      document.addEventListener('pointerdown', function(ev) {{
+        if (!bar.contains(ev.target)) closeAll();
+      }});
+      document.addEventListener('keydown', function(ev) {{
+        if (ev.key === 'Escape') closeAll();
+      }});
+      window.addEventListener('blur', closeAll);
+    }}
+
+    if (!applyRootStyle()) {{
+      document.addEventListener('DOMContentLoaded', applyRootStyle, {{ once: true }});
+    }}
+    if (document.readyState === 'loading') {{
+      document.addEventListener('DOMContentLoaded', mountMenubar, {{ once: true }});
+    }} else {{
+      mountMenubar();
+    }}
+  }}
+}})();"##
     )
 }
 
@@ -316,96 +711,6 @@ fn is_internal_url(url: &tauri::Url) -> bool {
         }
     }
     false
-}
-
-fn build_app_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
-    // 1. Navigation submenu
-    let nav_home = MenuItem::with_id(app, "nav_home", "Home (Launcher)", true, None::<&str>)?;
-    let nav_sep = PredefinedMenuItem::separator(app)?;
-    let mut nav_submenu_items: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> =
-        Vec::with_capacity(NAV_ITEMS.len() + 1);
-    nav_submenu_items.push(&nav_home);
-    nav_submenu_items.push(&nav_sep);
-
-    let mut owned_nav_items: Vec<MenuItem<tauri::Wry>> = Vec::with_capacity(NAV_ITEMS.len() - 1);
-    for (id, label, _) in &NAV_ITEMS[1..] {
-        owned_nav_items.push(MenuItem::with_id(app, *id, *label, true, None::<&str>)?);
-    }
-    for item in &owned_nav_items {
-        nav_submenu_items.push(item);
-    }
-    let nav_submenu = Submenu::with_items(app, "Navigation", true, &nav_submenu_items)?;
-
-    // 2. Data submenu
-    let data_open = MenuItem::with_id(app, "data_open", "Open Data Folder", true, None::<&str>)?;
-    let data_change = MenuItem::with_id(
-        app,
-        "data_change",
-        "Change Data Folder...",
-        true,
-        None::<&str>,
-    )?;
-    let data_reset = MenuItem::with_id(
-        app,
-        "data_reset",
-        "Reset to Default Folder",
-        true,
-        None::<&str>,
-    )?;
-    let data_submenu =
-        Submenu::with_items(app, "Data", true, &[&data_open, &data_change, &data_reset])?;
-
-    // 3. View submenu (includes manual Telemetry Export per decision #3)
-    let view_reload = MenuItem::with_id(app, "view_reload", "Reload", true, Some("F5"))?;
-    let view_devtools =
-        MenuItem::with_id(app, "view_devtools", "Toggle DevTools", true, Some("F12"))?;
-    let view_sep1 = PredefinedMenuItem::separator(app)?;
-    let view_zoom_reset = MenuItem::with_id(
-        app,
-        "view_zoom_reset",
-        "Actual Size",
-        true,
-        Some("CmdOrCtrl+0"),
-    )?;
-    let view_zoom_in =
-        MenuItem::with_id(app, "view_zoom_in", "Zoom In", true, Some("CmdOrCtrl+="))?;
-    let view_zoom_out =
-        MenuItem::with_id(app, "view_zoom_out", "Zoom Out", true, Some("CmdOrCtrl+-"))?;
-    let view_sep2 = PredefinedMenuItem::separator(app)?;
-    let view_fullscreen = MenuItem::with_id(
-        app,
-        "view_fullscreen",
-        "Toggle Full Screen",
-        true,
-        Some("F11"),
-    )?;
-    let view_sep3 = PredefinedMenuItem::separator(app)?;
-    let view_export_telemetry = MenuItem::with_id(
-        app,
-        "view_export_telemetry",
-        "Export Telemetry Snapshot",
-        true,
-        None::<&str>,
-    )?;
-    let view_submenu = Submenu::with_items(
-        app,
-        "View",
-        true,
-        &[
-            &view_reload,
-            &view_devtools,
-            &view_sep1,
-            &view_zoom_reset,
-            &view_zoom_in,
-            &view_zoom_out,
-            &view_sep2,
-            &view_fullscreen,
-            &view_sep3,
-            &view_export_telemetry,
-        ],
-    )?;
-
-    Menu::with_items(app, &[&nav_submenu, &data_submenu, &view_submenu])
 }
 
 fn is_gantt_page(window: &WebviewWindow) -> bool {
@@ -543,13 +848,11 @@ fn attach_common_window_hooks<'a>(
 
 fn create_main_window(app: &AppHandle, state: &AppState) -> tauri::Result<WebviewWindow> {
     let api_base = state.get_api_base_url();
-    let menu = build_app_menu(app)?;
     let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("YPmbok — Home")
         .inner_size(1200.0, 800.0)
         .min_inner_size(900.0, 600.0)
         .visible(true)
-        .menu(menu)
         .initialization_script(&build_init_script(&api_base, true));
     let win = attach_common_window_hooks(builder, app).build()?;
     state
@@ -693,6 +996,11 @@ fn desktop_set_zoom(window: WebviewWindow, factor: f64) -> serde_json::Value {
 fn view_action(window: WebviewWindow, state: State<'_, Arc<AppState>>, action: String) {
     let state_arc: Arc<AppState> = Arc::clone(&state);
     execute_view_action(&window, &state_arc, &action);
+}
+
+#[tauri::command]
+async fn menu_action(app: AppHandle, action: String) {
+    handle_menu_event(&app, &action);
 }
 
 #[derive(Deserialize)]
@@ -1173,10 +1481,8 @@ pub fn run() {
             key_dialog_submit,
             key_dialog_cancel,
             view_action,
+            menu_action,
         ])
-        .on_menu_event(|app, event| {
-            handle_menu_event(app, event.id().as_ref());
-        })
         .on_window_event(|window, event| match event {
             WindowEvent::CloseRequested { .. } => {
                 let state = window.state::<Arc<AppState>>();
