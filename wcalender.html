@@ -837,30 +837,33 @@ function bindEvents(){
         if(currentMemoId) state.memos=state.memos.filter(function(m){return m.id!==currentMemoId;});
         closeMemoModal(); saveToLocal(); render();
     });
-    /* 일간 메모 Sticky Note 텍스트 선택 후 우클릭 시 취소선 토글 */
-    DOM.memoTextarea.addEventListener('contextmenu', function(e) {
-        var sel = window.getSelection();
-        if (sel.rangeCount > 0 && !sel.isCollapsed) {
-            var range = sel.getRangeAt(0);
-            if (DOM.memoTextarea.contains(range.commonAncestorContainer)) {
-                e.preventDefault();
-                document.execCommand('strikeThrough', false, null);
+    /* 일간/월간 메모 Sticky Note 텍스트 선택 후 우클릭 또는 Ctrl+5 시 취소선 토글 */
+    function bindStrikeShortcuts(editorEl) {
+        function toggleStrike() {
+            var sel = window.getSelection();
+            if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+                var range = sel.getRangeAt(0);
+                if (editorEl.contains(range.commonAncestorContainer)) {
+                    document.execCommand('strikeThrough', false, null);
+                    return true;
+                }
             }
+            return false;
         }
-    });
-
-
-    /* 월간 메모 Sticky Note 텍스트 선택 후 우클릭 시 취소선 토글 */
-    DOM.monthStickyTextarea.addEventListener('contextmenu', function(e) {
-        var sel = window.getSelection();
-        if (sel.rangeCount > 0 && !sel.isCollapsed) {
-            var range = sel.getRangeAt(0);
-            if (DOM.monthStickyTextarea.contains(range.commonAncestorContainer)) {
-                e.preventDefault();
-                document.execCommand('strikeThrough', false, null);
+        editorEl.addEventListener('contextmenu', function(e) {
+            if (toggleStrike()) e.preventDefault();
+        });
+        editorEl.addEventListener('keydown', function(e) {
+            if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === '5' || e.code === 'Digit5' || e.code === 'Numpad5')) {
+                if (toggleStrike()) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
             }
-        }
-    });
+        });
+    }
+    bindStrikeShortcuts(DOM.memoTextarea);
+    bindStrikeShortcuts(DOM.monthStickyTextarea);
 }
 
 init();

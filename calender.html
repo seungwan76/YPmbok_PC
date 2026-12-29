@@ -204,7 +204,7 @@
             <input type="date" id="memoEndDate" style="flex:1; padding:2px; border:1px solid #ccc; border-radius:3px; outline:none;">
             <input type="color" id="memoColor" value="#ffeb3b" style="width:30px; height:24px; padding:0; border:none; cursor:pointer;" title="메모 색상">
         </div>
-        <div id="memoTextarea" contenteditable="true" data-placeholder="여기에 메모를 여러 줄로 작성하세요... (드래그 후 우클릭: 취소선)"></div>
+        <div id="memoTextarea" contenteditable="true" data-placeholder="여기에 메모를 여러 줄로 작성하세요... (드래그 후 Ctrl+5 또는 우클릭: 취소선)"></div>
         <div class="sticky-footer">
             <button id="deleteMemoBtn" class="btn-danger">삭제</button>
             <button id="saveMemoBtn" class="btn-primary">저장</button>
@@ -696,13 +696,26 @@
             closeMemoModal();
             renderCalendar();
         });
-        document.getElementById('memoTextarea').addEventListener('contextmenu', (e) => {
+        const memoEditor = document.getElementById('memoTextarea');
+        const toggleMemoStrike = () => {
             const sel = window.getSelection();
-            if (sel.rangeCount > 0 && !sel.isCollapsed) {
+            if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
                 const range = sel.getRangeAt(0);
-                if (e.currentTarget.contains(range.commonAncestorContainer)) {
-                    e.preventDefault();
+                if (memoEditor.contains(range.commonAncestorContainer)) {
                     document.execCommand('strikeThrough', false, null);
+                    return true;
+                }
+            }
+            return false;
+        };
+        memoEditor.addEventListener('contextmenu', (e) => {
+            if (toggleMemoStrike()) e.preventDefault();
+        });
+        memoEditor.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === '5' || e.code === 'Digit5' || e.code === 'Numpad5')) {
+                if (toggleMemoStrike()) {
+                    e.preventDefault();
+                    e.stopPropagation();
                 }
             }
         });
