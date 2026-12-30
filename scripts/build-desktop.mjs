@@ -19,7 +19,7 @@ const stagingDir = path.join(root, 'dist');
 const releaseDir = path.join(root, 'release');
 
 const LOCAL_JS_LIBS = ['tailwind-cdn.js', 'sortable.min.js', 'mermaid.min.js'];
-const EXCLUDED_ROOT_HTML = new Set(['ypmind.html', 'weekly_scrum.html']);
+const EXCLUDED_ROOT_HTML = new Set(['ypmind.html', 'ypmd.html', 'weekly_scrum.html']);
 const EXE_NAME = 'YPmbok.exe';
 
 const log = (msg) => console.log(`\n\x1b[36m▶ ${msg}\x1b[0m`);
@@ -119,9 +119,9 @@ function stagePmbokAssets() {
     fs.copyFileSync(src, path.join(stagingDir, lib));
   }
 
-  for (const reqFile of ['ypmind.html', 'key-dialog.html']) {
+  for (const reqFile of ['ypmind.html', 'ypmd.html', 'key-dialog.html']) {
     if (!fs.existsSync(path.join(stagingDir, reqFile))) {
-      throw new Error(`Missing built YPmind asset in dist/: ${reqFile}`);
+      throw new Error(`Missing built SPA asset in dist/: ${reqFile}`);
     }
   }
 

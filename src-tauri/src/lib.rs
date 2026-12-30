@@ -4,6 +4,7 @@ pub mod gemini;
 pub mod pdf_extract;
 pub mod state;
 pub mod telemetry;
+pub mod ypmd;
 
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use serde::{Deserialize, Serialize};
@@ -50,6 +51,7 @@ const NAV_ITEMS: &[(&str, &str, &str)] = &[
     ("nav_dashboard", "Dashboard", "dashboard.html"),
     ("nav_gantt", "Gantt Chart", "gantt.html"),
     ("nav_ypmind", "YPmind", "ypmind"),
+    ("nav_ypmd", "YPmd", "ypmd"),
     ("nav_flow", "Weekly Flow", "flow.html"),
     ("nav_calender", "Calendar", "calender.html"),
     ("nav_glist", "Group List", "glist.html"),
@@ -212,6 +214,15 @@ fn build_init_script(api_base: &str, bind_pmbok_shortcuts: bool) -> String {
       return invoke('open_ypmind_window');
     }}
     window.location.href = 'ypmind.html';
+    return null;
+  }};
+
+  window.__YPMBOK_OPEN_YPMD__ = function() {{
+    const invoke = getTauriInvoke();
+    if (invoke) {{
+      return invoke('open_ypmd_window');
+    }}
+    window.location.href = 'ypmd.html';
     return null;
   }};
 
@@ -1041,6 +1052,18 @@ async fn open_ypmind_window(
 }
 
 #[tauri::command]
+async fn open_ypmd_window(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+) -> Result<serde_json::Value, String> {
+    state.telemetry.record_ipc_call("open_ypmd_window");
+    match ypmd::open_ypmd_window(&app) {
+        Ok(label) => Ok(json!({ "ok": true, "label": label })),
+        Err(e) => Ok(json!({ "ok": false, "error": e.to_string() })),
+    }
+}
+
+#[tauri::command]
 fn desktop_get_info(state: State<'_, Arc<AppState>>) -> DesktopInfo {
     let key = state.get_api_key();
     DesktopInfo {
@@ -1463,6 +1486,15 @@ fn handle_menu_event(app: &AppHandle, menu_id: &str) {
             });
             return;
         }
+        if *page == "ypmd" {
+            let app_clone = app.clone();
+            tauri::async_runtime::spawn(async move {
+                if let Err(err) = ypmd::open_ypmd_window(&app_clone) {
+                    eprintln!("[YPmbok] Failed to open YPmd window: {err}");
+                }
+            });
+            return;
+        }
         if *page == "gantt.html" {
             let _ = window.set_zoom(state.set_zoom(1.0));
         }
@@ -1545,6 +1577,9 @@ pub fn run() {
     let router = api::build_router(Arc::clone(&app_state));
     let state_for_setup = Arc::clone(&app_state);
     let state_for_exit = Arc::clone(&app_state);
+    let ypmd_state = ypmd::YpmdState::new();
+    let ypmd_for_proto = Arc::clone(&ypmd_state);
+    let ypmd_for_exit = Arc::clone(&ypmd_state);
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -1556,8 +1591,13 @@ pub fn run() {
             }
         }))
         .manage(app_state)
+        .manage(ypmd_state)
+        .register_uri_scheme_protocol("ypmd-asset", move |_ctx, req| {
+            ypmd::ypmd_asset_response(&ypmd_for_proto, req.uri().path())
+        })
         .invoke_handler(tauri::generate_handler![
             open_ypmind_window,
+            open_ypmd_window,
             desktop_get_info,
             desktop_new_window,
             desktop_print,
@@ -1571,6 +1611,48 @@ pub fn run() {
             key_dialog_cancel,
             view_action,
             menu_action,
+            // YPmd integrated commands (41)
+            ypmd::get_config,
+            ypmd::save_config,
+            ypmd::choose_folder,
+            ypmd::open_folder,
+            ypmd::close_folder,
+            ypmd::get_folders,
+            ypmd::open_dropped_path,
+            ypmd::get_tree,
+            ypmd::open_data_folder,
+            ypmd::open_doc,
+            ypmd::close_doc,
+            ypmd::new_doc,
+            ypmd::new_folder,
+            ypmd::save_doc_at,
+            ypmd::check_doc_change,
+            ypmd::plan_rename,
+            ypmd::execute_rename,
+            ypmd::plan_move,
+            ypmd::execute_move,
+            ypmd::trash_info,
+            ypmd::move_to_trash,
+            ypmd::duplicate_doc,
+            ypmd::transfer_node,
+            ypmd::get_backlinks,
+            ypmd::get_link_items,
+            ypmd::get_doc_link,
+            ypmd::search_notes,
+            ypmd::search_doc_lines,
+            ypmd::get_tags,
+            ypmd::paste_image,
+            ypmd::insert_image_file,
+            ypmd::render_full,
+            ypmd::render_delta,
+            ypmd::table_at,
+            ypmd::table_insert,
+            ypmd::table_apply,
+            ypmd::open_external,
+            ypmd::export_html,
+            ypmd::export_pdf,
+            ypmd::reveal_file,
+            ypmd::open_file,
         ])
         .on_window_event(|window, event| match event {
             WindowEvent::CloseRequested { .. } => {
@@ -1656,6 +1738,7 @@ pub fn run() {
         if matches!(event, RunEvent::Exit | RunEvent::ExitRequested { .. }) {
             state_for_exit.shutdown_background_tasks();
             state_for_exit.clear_ypimg_cache();
+            ypmd_for_exit.shutdown();
         }
     });
 }

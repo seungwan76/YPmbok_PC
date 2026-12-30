@@ -922,7 +922,9 @@ mod tests {
         assert_eq!(idx_resp.status(), StatusCode::OK);
         let idx = read_json_body(idx_resp).await;
         let arr = idx.as_array().expect("index.json must be array");
-        assert_eq!(arr[1], "ypmind");
+        assert_eq!(arr[0], "dashboard");
+        assert_eq!(arr[2], "ypmind");
+        assert_eq!(arr[3], "ypmd");
         assert!(!arr.iter().any(|v| v == "wscrum"));
 
         // /api/save-wscrum must be removed (404/405)

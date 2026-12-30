@@ -21,6 +21,7 @@ export default defineConfig(() => {
       rollupOptions: {
         input: {
           ypmind: resolve(__dirname, 'ypmind.html'),
+          ypmd: resolve(__dirname, 'ypmd.html'),
         },
       },
     },

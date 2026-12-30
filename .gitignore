@@ -42,6 +42,7 @@ calendar_sticky.json
 .last_mindmap.json
 ypimg/
 YPmbok_Manager_Profile/
+YPmd_Profile/
 *.exe.WebView2/
 
 # Keep Tauri capability manifest tracked

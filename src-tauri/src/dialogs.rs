@@ -331,6 +331,151 @@ pub fn show_save_file_dialog(
     Ok(Some(ensure_extension(selected, def_ext.as_deref())))
 }
 
+#[cfg(target_os = "windows")]
+pub fn show_open_file_dialog(
+    owner_hwnd: isize,
+    title: &str,
+    initial_dir: Option<&Path>,
+    filters: &[FileFilter],
+) -> Result<Option<PathBuf>, String> {
+    use core::ffi::c_void;
+    use std::ffi::OsString;
+    use std::os::windows::ffi::OsStringExt;
+
+    #[repr(C)]
+    struct OpenFileNameW {
+        l_struct_size: u32,
+        hwnd_owner: isize,
+        h_instance: isize,
+        lpstr_filter: *const u16,
+        lpstr_custom_filter: *mut u16,
+        n_max_custom_filter: u32,
+        n_filter_index: u32,
+        lpstr_file: *mut u16,
+        n_max_file: u32,
+        lpstr_file_title: *mut u16,
+        n_max_file_title: u32,
+        lpstr_initial_dir: *const u16,
+        lpstr_title: *const u16,
+        flags: u32,
+        n_file_offset: u16,
+        n_file_extension: u16,
+        lpstr_def_ext: *const u16,
+        l_cust_data: isize,
+        lpfn_hook: isize,
+        lp_template_name: *const u16,
+        pv_reserved: *mut c_void,
+        dw_reserved: u32,
+        flags_ex: u32,
+    }
+
+    #[link(name = "comdlg32")]
+    extern "system" {
+        fn GetOpenFileNameW(lpofn: *mut OpenFileNameW) -> i32;
+        fn CommDlgExtendedError() -> u32;
+    }
+
+    const OFN_HIDEREADONLY: u32 = 0x0000_0004;
+    const OFN_NOCHANGEDIR: u32 = 0x0000_0008;
+    const OFN_PATHMUSTEXIST: u32 = 0x0000_0800;
+    const OFN_FILEMUSTEXIST: u32 = 0x0000_1000;
+    const OFN_EXPLORER: u32 = 0x0008_0000;
+
+    fn to_wide_null(s: &str) -> Vec<u16> {
+        s.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    let mut filter_wide: Vec<u16> = Vec::new();
+    for f in filters {
+        let patterns: Vec<String> = f
+            .extensions
+            .iter()
+            .map(|e| format!("*.{}", e.trim_start_matches('.')))
+            .collect();
+        if patterns.is_empty() {
+            continue;
+        }
+        filter_wide.extend(f.name.encode_utf16());
+        filter_wide.push(0);
+        filter_wide.extend(patterns.join(";").encode_utf16());
+        filter_wide.push(0);
+    }
+    filter_wide.extend("모든 파일 (*.*)".encode_utf16());
+    filter_wide.push(0);
+    filter_wide.extend("*.*".encode_utf16());
+    filter_wide.push(0);
+    filter_wide.push(0);
+
+    const MAX_FILE_CHARS: usize = 32768;
+    let mut file_buf = vec![0u16; MAX_FILE_CHARS];
+    let title_wide = to_wide_null(title);
+    let initial_dir_wide = initial_dir
+        .filter(|d| d.is_dir())
+        .and_then(|d| d.to_str())
+        .map(to_wide_null);
+
+    let mut ofn = OpenFileNameW {
+        l_struct_size: std::mem::size_of::<OpenFileNameW>() as u32,
+        hwnd_owner: owner_hwnd,
+        h_instance: 0,
+        lpstr_filter: filter_wide.as_ptr(),
+        lpstr_custom_filter: std::ptr::null_mut(),
+        n_max_custom_filter: 0,
+        n_filter_index: 1,
+        lpstr_file: file_buf.as_mut_ptr(),
+        n_max_file: MAX_FILE_CHARS as u32,
+        lpstr_file_title: std::ptr::null_mut(),
+        n_max_file_title: 0,
+        lpstr_initial_dir: initial_dir_wide
+            .as_ref()
+            .map_or(std::ptr::null(), |v| v.as_ptr()),
+        lpstr_title: title_wide.as_ptr(),
+        flags: OFN_EXPLORER
+            | OFN_FILEMUSTEXIST
+            | OFN_PATHMUSTEXIST
+            | OFN_HIDEREADONLY
+            | OFN_NOCHANGEDIR,
+        n_file_offset: 0,
+        n_file_extension: 0,
+        lpstr_def_ext: std::ptr::null(),
+        l_cust_data: 0,
+        lpfn_hook: 0,
+        lp_template_name: std::ptr::null(),
+        pv_reserved: std::ptr::null_mut(),
+        dw_reserved: 0,
+        flags_ex: 0,
+    };
+
+    let result = unsafe { GetOpenFileNameW(&mut ofn) };
+    if result == 0 {
+        let err_code = unsafe { CommDlgExtendedError() };
+        if err_code == 0 {
+            return Ok(None);
+        }
+        return Err(format!("파일 열기 대화상자 오류 (코드: 0x{err_code:04X})"));
+    }
+
+    let end = file_buf
+        .iter()
+        .position(|&c| c == 0)
+        .unwrap_or(file_buf.len());
+    if end == 0 {
+        return Ok(None);
+    }
+
+    Ok(Some(PathBuf::from(OsString::from_wide(&file_buf[..end]))))
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn show_open_file_dialog(
+    _owner_hwnd: isize,
+    _title: &str,
+    _initial_dir: Option<&Path>,
+    _filters: &[FileFilter],
+) -> Result<Option<PathBuf>, String> {
+    Ok(None)
+}
+
 #[cfg(not(target_os = "windows"))]
 pub fn show_save_file_dialog(
     _owner_hwnd: isize,

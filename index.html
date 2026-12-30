@@ -107,6 +107,7 @@
     .app-list { color: #9c7fcf; }
     .app-vv { color: #7cb89f; }
     .app-ypmind { color: #5ec2d6; }
+    .app-ypmd { color: #34d366; }
     .app-wcalender { color: #e88ec8; }
 
     .sortable-ghost {
@@ -270,6 +271,7 @@
         url: 'ypmind.html',
         className: 'app-ypmind',
         isSeparateWindow: true,
+        openWindowFn: '__YPMBOK_OPEN_YPMIND__',
         svg: `<svg width="56" height="56" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="14" cy="24" r="6" />
                 <circle cx="36" cy="12" r="4" />
@@ -278,6 +280,20 @@
                 <path d="M20 22 L32 13" />
                 <line x1="20" y1="24" x2="32" y2="24" />
                 <path d="M20 26 L32 35" />
+              </svg>`
+      },
+      ypmd: {
+        id: 'ypmd',
+        name: 'YPmd',
+        url: 'ypmd.html',
+        className: 'app-ypmd',
+        isSeparateWindow: true,
+        openWindowFn: '__YPMBOK_OPEN_YPMD__',
+        svg: `<svg width="56" height="56" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="6" y="10" width="36" height="28" rx="4" />
+                <polyline points="12,30 12,18 18,25 24,18 24,30" />
+                <line x1="33" y1="18" x2="33" y2="30" />
+                <polyline points="29,26 33,30 37,26" />
               </svg>`
       },
       wcalender: {
@@ -299,7 +315,7 @@
     };
 
     // Default order (matches Navigation menu; wcalender는 APPLICATIONS 타이틀 클릭으로 진입)
-    const defaultOrder = ['dashboard', 'gantt', 'ypmind', 'flow', 'flow2', 'glist', 'memo', 'calender', 'gantt_simple', 'list', 'vv'];
+    const defaultOrder = ['dashboard', 'gantt', 'ypmind', 'ypmd', 'flow', 'flow2', 'glist', 'memo', 'calender', 'gantt_simple', 'list', 'vv'];
     let currentOrder = [];
 
     const gridEl = document.getElementById('app-grid');
@@ -342,11 +358,15 @@
             e.preventDefault();
             return;
           }
-          if (app.isSeparateWindow && typeof window.__YPMBOK_OPEN_YPMIND__ === 'function') {
-            e.preventDefault();
-            Promise.resolve(window.__YPMBOK_OPEN_YPMIND__()).catch((err) => {
-              console.error('Failed to open YPmind window:', err);
-            });
+          if (app.isSeparateWindow) {
+            const openerName = app.openWindowFn || '__YPMBOK_OPEN_YPMIND__';
+            const opener = window[openerName];
+            if (typeof opener === 'function') {
+              e.preventDefault();
+              Promise.resolve(opener()).catch((err) => {
+                console.error(`Failed to open ${app.name} window:`, err);
+              });
+            }
           }
         });
         
