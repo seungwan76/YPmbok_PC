@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Memo Hub - 중요 내용 기록</title>
+<link rel="stylesheet" href="yp-editor.css">
+<script src="yp-editor.js"></script>
 
 <!-- 초기 데이터 자동 로드 -->
 
@@ -324,91 +326,7 @@
         transform: translateY(-2px); box-shadow: 0 4px 10px rgba(59, 130, 246, 0.2);
     }
 
-    /* --- 팝업(모달) UI 및 편집기 스타일 --- */
-    .modal-overlay {
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100vw;
-        height: 100vh;
-        background-color: rgba(0, 0, 0, 0.6);
-        display: none;
-        justify-content: center;
-        align-items: center;
-        z-index: 9999;
-        backdrop-filter: blur(4px);
-    }
-    .modal-content {
-        background: #fff;
-        width: 90vw;
-        height: 90vh;
-        border-radius: 12px;
-        display: flex;
-        flex-direction: column;
-        overflow: hidden;
-        box-shadow: 0 20px 40px rgba(0,0,0,0.3);
-        animation: modalFadeIn 0.3s ease-out forwards;
-    }
-    .modal-header {
-        background: #f8fafc;
-        padding: 15px 20px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        border-bottom: 1px solid #e2e8f0;
-    }
-    .modal-title {
-        font-size: 1.2em;
-        font-weight: bold;
-        color: #1e3a8a;
-    }
-    .modal-actions {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-    }
-    .action-btn {
-        background: #e2e8f0;
-        color: #334155;
-        border: none;
-        padding: 8px 14px;
-        border-radius: 6px;
-        cursor: pointer;
-        font-weight: 600;
-        transition: background 0.2s;
-        font-size: 0.9em;
-    }
-    .action-btn:hover {
-        background: #cbd5e1;
-    }
-    .action-btn.active {
-        background: #3b82f6;
-        color: #fff;
-    }
-    .action-btn.active:hover {
-        background: #2563eb;
-    }
-    .close-btn {
-        background: #ef4444;
-        color: #fff;
-        border: none;
-        padding: 8px 16px;
-        border-radius: 6px;
-        cursor: pointer;
-        font-weight: bold;
-        transition: background 0.2s;
-        font-size: 0.9em;
-    }
-    .close-btn:hover {
-        background: #dc2626;
-    }
-    .modal-body {
-        flex: 1;
-        width: 100%;
-        height: 100%;
-        border: none;
-        background-color: #fff;
-    }
+    /* --- 통합 에디터, 플로팅 툴바 및 라이트박스는 yp-editor.css에서 공통 관리 --- */
 
     /* 플로팅 다운로드 버튼 그룹 */
     .fab-container {
@@ -453,101 +371,7 @@
         background-color: #1d4ed8;
     }
 
-    /* --- 플로팅 텍스트 편집 툴바 --- */
-    .floating-toolbar {
-        position: fixed;
-        display: none;
-        background: #252525;
-        padding: 8px 16px;
-        border-radius: 8px;
-        box-shadow: 0 4px 16px rgba(0,0,0,0.4);
-        z-index: 10001;
-        align-items: center;
-        gap: 12px;
-        color: white;
-        transform: translateX(-50%);
-        transition: opacity 0.2s ease;
-    }
-    .floating-toolbar select {
-        background: transparent;
-        color: #e5e7eb;
-        border: none;
-        outline: none;
-        cursor: pointer;
-        font-weight: bold;
-        font-size: 1.05em;
-        appearance: none;
-        padding-right: 10px;
-    }
-    .floating-toolbar select option {
-        background: #333;
-        color: white;
-    }
-    .floating-toolbar .divider {
-        width: 1px;
-        height: 22px;
-        background: #555;
-    }
-    .floating-toolbar .format-btn {
-        background: transparent;
-        color: #e5e7eb;
-        border: none;
-        padding: 4px 8px;
-        cursor: pointer;
-        font-size: 1.2em;
-        border-radius: 4px;
-        transition: background 0.2s, color 0.2s;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 28px;
-    }
-    .floating-toolbar .format-btn:hover {
-        background: #4b5563;
-        color: #fff;
-    }
-    .floating-toolbar .color-btn {
-        width: 20px;
-        height: 20px;
-        border-radius: 50%;
-        border: 2px solid transparent;
-        cursor: pointer;
-        transition: transform 0.1s ease, border-color 0.1s ease;
-        padding: 0;
-    }
-    .floating-toolbar .color-btn:hover {
-        transform: scale(1.2);
-        border-color: #fff;
-    }
-
-    /* 이미지 라이트박스(확대 팝업) 스타일 */
-    .image-lightbox-overlay {
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100vw;
-        height: 100vh;
-        background-color: rgba(0, 0, 0, 0.85);
-        display: none;
-        justify-content: center;
-        align-items: center;
-        z-index: 100000;
-        backdrop-filter: blur(5px);
-        overflow: hidden;
-    }
-    .image-lightbox-img {
-        max-width: 90vw;
-        max-height: 90vh;
-        border-radius: 8px;
-        box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-        cursor: grab;
-        user-select: none;
-        transition: transform 0.1s ease-out;
-    }
-    .image-lightbox-img.dragging {
-        cursor: grabbing;
-        transition: none; 
-    }
+    /* --- 플로팅 툴바/라이트박스 통합 완료 (yp-editor.css) --- */
 
     /* 커스텀 다이얼로그 (Electron prompt/confirm 대체) */
     .custom-dialog-overlay {
@@ -588,9 +412,80 @@
     // 성능 개선 아키텍처: DOM(<template>) 대신 In-Memory 해시맵(Map) 데이터 관리
     // =========================================================================
     const memoStorage = new Map();
+    let memoEditor = null;
     let currentTemplateId = '';
     let isEditMode = false;
     let targetListIdForImport = '';
+
+    function ensureMemoEditor() {
+        if (memoEditor) return memoEditor;
+        memoEditor = window.YPEditor.create({
+            showGroupSelect: false,
+            showDeleteButton: false,
+            saveButtonLabel: '저장',
+            statusLabel: 'Memo',
+            placeholder: '여기에 내용을 작성하세요.',
+            onSave: (st) => {
+                if (!currentTemplateId) return false;
+                const newTitle = st.title || '제목 없음';
+                const safeTitle = newTitle.replace(/'/g, "\\'");
+                const updatedHTML = wrapMemoBody(newTitle, st.html);
+                memoStorage.set(currentTemplateId, updatedHTML);
+
+                const wrapperEl = document.getElementById('wrapper_' + currentTemplateId);
+                if (wrapperEl) {
+                    const linkCard = wrapperEl.querySelector('.link-card');
+                    if (linkCard) {
+                        linkCard.textContent = '📝 ' + newTitle;
+                        linkCard.setAttribute('onclick', `openRawHtml('${currentTemplateId}', '${safeTitle}')`);
+                    }
+                    const saveBtn = wrapperEl.querySelector('.save-memo-btn');
+                    if (saveBtn) {
+                        saveBtn.setAttribute('onclick', `exportMemo('${currentTemplateId}', '${safeTitle}')`);
+                    }
+                }
+                saveMemoToLocal();
+                return true;
+            },
+            onClose: () => {
+                isEditMode = false;
+                document.body.style.overflow = '';
+            }
+        });
+        return memoEditor;
+    }
+
+    function extractMemoBody(rawContent) {
+        if (!rawContent) return '';
+        let cleaned = String(rawContent)
+            .replace(/<script id="memo-runtime-script">[\s\S]*?<\/script>/gi, '')
+            .replace(/<style id="memo-forced-style">[\s\S]*?<\/style>/gi, '');
+        try {
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(cleaned, 'text/html');
+            doc.querySelectorAll('script#memo-runtime-script, style#memo-forced-style').forEach(el => el.remove());
+            if (!doc.body) return cleaned;
+            const els = Array.from(doc.body.children).filter(el => el.tagName !== 'SCRIPT' && el.tagName !== 'STYLE');
+            if (els.length === 1 && els[0].tagName === 'DIV') {
+                const st = (els[0].getAttribute('style') || '').toLowerCase();
+                if (st.includes('max-width') && st.includes('margin')) {
+                    return els[0].innerHTML;
+                }
+            }
+            return doc.body.innerHTML;
+        } catch (_e) {
+            return cleaned;
+        }
+    }
+
+    function wrapMemoBody(title, bodyHtml) {
+        const safeTitle = String(title || '메모')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+        return `<!doctype html>\n<html lang="ko"><head><meta charset="UTF-8"><title>${safeTitle}</title><style>body { background: #fff; padding: 40px; font-family: "Malgun Gothic", "Noto Sans KR", "Apple SD Gothic Neo", "Segoe UI", sans-serif; line-height: 1.7; color: #0f172a; word-break: keep-all; } h1, h2, h3, h4 { font-weight: 700; line-height: 1.32; margin: 1.25em 0 0.5em; } h1 { font-size: 1.75em; border-bottom: 1.5px solid #cbd5e1; padding-bottom: 0.2em; margin-top: 0; } h2 { font-size: 1.38em; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.16em; } table { border-collapse: collapse; width: 100%; margin: 0.9em 0; } th, td { border: 1px solid #cbd5e1; padding: 7px 10px; vertical-align: top; } th { background: #f1f5f9; font-weight: 600; } img { max-width: 100%; height: auto; border-radius: 6px; margin: 10px 0; } .task-list-item { display: flex; align-items: flex-start; gap: 8px; margin: 0.3em 0; } .task-list-item input[type="checkbox"] { width: 16px; height: 16px; margin-top: 5px; accent-color: #2563eb; } .task-list-item input[type="checkbox"]:checked + .task-text { color: #64748b; text-decoration: line-through; } .memo-checkbox { width: 16px; height: 16px; accent-color: #2563eb; cursor: pointer; vertical-align: middle; margin-right: 8px; } *:has(> .memo-checkbox:checked) { text-decoration: line-through; color: #64748b; }</style></head><body><div style="width: 100%; max-width: 800px; margin: 0 auto;">${bodyHtml || ''}</div></body></html>`;
+    }
 
     // =========================================================================
     // Electron 환경에서 prompt()/confirm() 차단 대응: 커스텀 다이얼로그 유틸
@@ -733,7 +628,7 @@
             if (defaultGuide) makeDraggable(defaultGuide);
         }
 
-        initLightbox();
+        ensureMemoEditor();
     });
 
     // 전체 상태(그룹, 탭, 메모)를 JSON 형태로 추출하는 핵심 로직
@@ -829,8 +724,8 @@
     window.handleSaveToServer = async () => {
         var data = extractAppData();
         const dataStr = JSON.stringify(data);
+        try { localStorage.setItem('memo_data', dataStr); } catch (e) {}
         try {
-            localStorage.setItem('memo_data', dataStr);
             const res = await fetch('/api/save-memo', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
@@ -1200,663 +1095,38 @@
         });
     }
 
-    // 모달을 열 때 호출되며 문서 내용에 강제 CSS와 동작 스크립트를 삽입
+    // 통합 에디터 열기 (yp-editor.js / YPmd 스타일 통일)
     function openRawHtml(templateId, windowTitle, onLoadCallback) {
         currentTemplateId = templateId;
+        const rawContent = memoStorage.get(templateId);
+        if (rawContent === undefined || rawContent === null) return;
+
+        const editor = ensureMemoEditor();
+        const bodyHtml = extractMemoBody(rawContent);
+        isEditMode = true;
+        editor.open({
+            title: windowTitle || '',
+            html: bodyHtml,
+            focusBody: Boolean(onLoadCallback)
+        });
+        if (typeof onLoadCallback === 'function') {
+            onLoadCallback();
+        }
+    }
+
+    function showImageLightbox(src) {
+        if (window.YPEditor) window.YPEditor.openLightbox(src);
+    }
+
+    function closeModal() {
+        if (memoEditor && memoEditor.isOpen()) {
+            memoEditor.close();
+        }
         isEditMode = false;
-        updateModalUI();
-
-        var rawContent = memoStorage.get(templateId);
-        if(!rawContent) return;
-        
-        // 1. 기존에 저장되었던 현재 간격 수치를 추출 (없으면 기본값 할당)
-        let currentLineHeight = '1.2';
-        let currentMargin = '2px';
-        const styleMatch = rawContent.match(/body\s*\{[^}]*line-height:\s*([\d\.]+)\s*!important/i);
-        const marginMatch = rawContent.match(/p,\s*li,\s*div\s*\{[^}]*margin-bottom:\s*(\d+px)\s*!important/i);
-        
-        if (styleMatch && styleMatch[1]) {
-            currentLineHeight = styleMatch[1];
-        }
-        if (marginMatch && marginMatch[1]) {
-            currentMargin = marginMatch[1];
-        }
-
-        // 2. 과거 버전 런타임 스크립트나 구형 스타일이 있다면 깨끗하게 제거
-        rawContent = rawContent.replace(/<script id="memo-runtime-script">[\s\S]*?<\/script>/gi, '');
-        rawContent = rawContent.replace(/<style id="memo-forced-style">[\s\S]*?<\/style>/gi, '');
-
-        // 3. 추출된 변수를 활용해 강제 CSS를 동적으로 생성 및 주입
-        var forcedCss = `
-<style id="memo-forced-style">
-    body { padding: 40px !important; background: #fff !important; line-height: ${currentLineHeight} !important; word-break: keep-all !important; font-family: 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif !important; color: #333 !important; }
-    p, li, div { margin-top: ${currentMargin} !important; margin-bottom: ${currentMargin} !important; line-height: ${currentLineHeight} !important; }
-    div[style*="margin: 0 auto"], div[style*="margin:0 auto"] { margin-top: 0 !important; margin-bottom: 0 !important; }
-    h1 { color: #1e3a8a !important; border-bottom: 2px solid #e5e7eb !important; padding-bottom: 10px !important; margin-bottom: 20px !important; margin-top: 0 !important; }
-    h2, h3, h4 { margin-top: 16px !important; margin-bottom: 8px !important; }
-    img { max-width: 85% !important; height: auto !important; border-radius: 8px !important; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08) !important; border: 1px solid #f3f4f6 !important; display: block !important; margin: 16px auto !important; }
-    figure { text-align: center !important; margin: 16px auto !important; }
-    .memo-checkbox { width: 16px !important; height: 16px !important; accent-color: #3b82f6 !important; cursor: pointer !important; vertical-align: middle !important; margin-right: 8px !important; margin-top: -2px !important; }
-    *:has(> .memo-checkbox:checked) { text-decoration: line-through !important; color: #9ca3af !important; transition: all 0.2s ease !important; }
-    .memo-checkbox:checked { accent-color: #9ca3af !important; }
-    body:not([contenteditable='true']) img { cursor: zoom-in !important; transition: transform 0.2s !important; }
-    body:not([contenteditable='true']) img:hover { transform: scale(1.02) !important; }
-</style>`;
-
-        // <head> 영역에 강제 삽입
-        if (rawContent.includes("</head>")) {
-            rawContent = rawContent.replace(/<\/head>/i, forcedCss + "\n</head>");
-        } else if (rawContent.includes("<html")) {
-            rawContent = rawContent.replace(/<html[^>]*>/i, "$&\n<head>" + forcedCss + "</head>");
-        } else {
-            rawContent = forcedCss + rawContent;
-        }
-
-        // 4. Iframe 뷰 모드 동작을 위한 런타임 스크립트 강제 주입
-        if (!rawContent.includes('id="memo-runtime-script"')) {
-            var runtimeScriptStr = `
-<script id="memo-runtime-script">
-    document.addEventListener('change', function(e) {
-        if (e.target && e.target.classList.contains('memo-checkbox')) {
-            if (e.target.checked) e.target.setAttribute('checked', 'checked');
-            else e.target.removeAttribute('checked');
-            
-            if (window.parent && typeof window.parent.isEditMode !== 'undefined' && !window.parent.isEditMode) {
-                var s = document.getElementById('memo-runtime-script');
-                if (s) s.remove();
-                window.parent.memoStorage.set(window.parent.currentTemplateId, "<!doctype html>\\\\n" + document.documentElement.outerHTML);
-            }
-        }
-    });
-    document.addEventListener('click', function(e) {
-        if (window.parent && typeof window.parent.isEditMode !== 'undefined' && !window.parent.isEditMode && e.target && e.target.tagName === 'IMG') {
-            window.parent.showImageLightbox(e.target.src);
-        }
-    });
-<` + `/script>`;
-            if (rawContent.includes("</body>")) {
-                rawContent = rawContent.replace(/<\/body>/i, runtimeScriptStr + '\n</body>');
-            } else {
-                rawContent += runtimeScriptStr;
-            }
-        }
-
-        var modalOverlay = document.getElementById('documentModal');
-        var modalIframe = document.getElementById('modalIframe');
-        var modalTitle = document.getElementById('modalTitle');
-
-        modalIframe.onload = function() {
-            var iframeWin = modalIframe.contentWindow;
-            var iframeDoc = modalIframe.contentDocument;
-            
-            // 전역 이벤트 백업 연동 (안전성 강화)
-            if (iframeWin && iframeDoc) {
-                iframeWin.addEventListener('change', function(e) {
-                    if (e.target && e.target.classList.contains('memo-checkbox')) {
-                        if (e.target.checked) {
-                            e.target.setAttribute('checked', 'checked');
-                        } else {
-                            e.target.removeAttribute('checked');
-                        }
-                        
-                        if (!isEditMode) {
-                            var updatedHTML = "<!doctype html>\n" + iframeDoc.documentElement.outerHTML;
-                            memoStorage.set(currentTemplateId, updatedHTML);
-                        }
-                    }
-                });
-
-                iframeWin.addEventListener('click', function(e) {
-                    if (!isEditMode && e.target && e.target.tagName === 'IMG') {
-                        showImageLightbox(e.target.src);
-                    }
-                });
-            }
-
-            if (typeof onLoadCallback === 'function') {
-                onLoadCallback();
-            }
-        };
-
-        modalTitle.innerText = windowTitle;
-        modalIframe.srcdoc = rawContent; 
-        modalOverlay.style.display = 'flex';
-        document.body.style.overflow = 'hidden'; 
-        hideToolbar();
+        document.body.style.overflow = '';
     }
 
-    function toggleEditMode() {
-        var iframeDoc = document.getElementById('modalIframe').contentDocument;
-        if(!iframeDoc) return;
-
-        if (isEditMode) {
-            isEditMode = false;
-            iframeDoc.body.contentEditable = "false";
-            iframeDoc.body.style.outline = "none";
-            iframeDoc.body.style.padding = "";
-            
-            iframeDoc.removeEventListener('mouseup', checkSelection);
-            iframeDoc.removeEventListener('keyup', handleKeyup);
-            iframeDoc.removeEventListener('mousedown', hideToolbar);
-            iframeDoc.removeEventListener('input', handleInput);
-            iframeDoc.removeEventListener('keydown', handleKeydown);
-            if(iframeDoc.defaultView) iframeDoc.defaultView.removeEventListener('scroll', hideToolbar);
-            hideToolbar();
-
-            // JSON 저장 데이터 오염을 막기 위해 런타임 스크립트를 깔끔하게 지우고 저장
-            var s = iframeDoc.getElementById('memo-runtime-script');
-            if(s) s.remove();
-
-            var updatedHTML = "<!doctype html>\n" + iframeDoc.documentElement.outerHTML;
-            memoStorage.set(currentTemplateId, updatedHTML);
-
-            var h1El = iframeDoc.querySelector('h1');
-            if (h1El) {
-                var newTitle = h1El.innerText.replace(/\n/g, ' ').trim();
-                if (!newTitle) newTitle = "제목 없음";
-                var safeTitle = newTitle.replace(/'/g, "\\'");
-                
-                document.getElementById('modalTitle').innerText = newTitle;
-                
-                var wrapperEl = document.getElementById('wrapper_' + currentTemplateId);
-                if (wrapperEl) {
-                    var linkCard = wrapperEl.querySelector('.link-card');
-                    if (linkCard) {
-                        linkCard.innerHTML = '📝 ' + newTitle;
-                        linkCard.setAttribute('onclick', `openRawHtml('${currentTemplateId}', '${safeTitle}')`);
-                    }
-                    var saveBtn = wrapperEl.querySelector('.save-memo-btn');
-                    if (saveBtn) {
-                        saveBtn.setAttribute('onclick', `exportMemo('${currentTemplateId}', '${safeTitle}')`);
-                    }
-                }
-            }
-            saveMemoToLocal();
-
-        } else {
-            isEditMode = true;
-            iframeDoc.body.contentEditable = "true";
-            iframeDoc.body.style.outline = "3px dashed #3b82f6";
-            iframeDoc.body.style.outlineOffset = "-5px";
-            iframeDoc.body.style.padding = "15px";
-            iframeDoc.body.style.minHeight = "95vh";
-            
-            iframeDoc.addEventListener('mouseup', checkSelection);
-            iframeDoc.addEventListener('keyup', handleKeyup);
-            iframeDoc.addEventListener('mousedown', hideToolbar);
-            iframeDoc.addEventListener('input', handleInput); 
-            iframeDoc.addEventListener('keydown', handleKeydown); 
-            if(iframeDoc.defaultView) iframeDoc.defaultView.addEventListener('scroll', hideToolbar);
-        }
-        
-        updateModalUI();
-    }
-
-    function getBlockContainer(node) {
-        while (node && node.nodeType !== 1) {
-            node = node.parentNode;
-        }
-        while (node && !['P', 'DIV', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6'].includes(node.tagName)) {
-            if (node.tagName === 'BODY' || node.tagName === 'HTML') return null;
-            node = node.parentNode;
-        }
-        return node;
-    }
-
-    function getFirstTextNode(node) {
-        if (!node) return null;
-        if (node.nodeType === 3 && node.textContent.trim().length > 0) return node;
-        if (node.nodeType === 3) return node; 
-        for (var i = 0; i < node.childNodes.length; i++) {
-            if (node.childNodes[i].tagName === 'INPUT') continue;
-            var found = getFirstTextNode(node.childNodes[i]);
-            if (found) return found;
-        }
-        return null;
-    }
-
-    function restoreCaret(win, node, offset) {
-        if(!node) return;
-        try {
-            var sel = win.getSelection();
-            var range = win.document.createRange();
-            var actualOffset = Math.min(offset, node.textContent.length);
-            range.setStart(node, actualOffset);
-            range.collapse(true);
-            sel.removeAllRanges();
-            sel.addRange(range);
-        } catch(e) {}
-    }
-
-    function handleInput(e) {
-        if (!isEditMode) return;
-        var iframeWindow = document.getElementById('modalIframe').contentWindow;
-        var sel = iframeWindow.getSelection();
-        if (!sel.rangeCount) return;
-        
-        var node = sel.anchorNode;
-        if (node && node.nodeType === 3) {
-            if (node.textContent.match(/^\s*\[\]\s*/)) {
-                var block = getBlockContainer(node);
-                if (block && (!block.firstChild || block.firstChild.tagName !== 'INPUT')) {
-                    var remaining = node.textContent.replace(/^\s*\[\]\s*/, '').replace(/^[\u200B]*/, '');
-                    var chk = iframeWindow.document.createElement('input');
-                    chk.type = 'checkbox';
-                    chk.className = 'memo-checkbox';
-                    block.insertBefore(chk, block.firstChild);
-                    
-                    node.textContent = ' ' + (remaining === '' ? '\u200B' : remaining);
-                    restoreCaret(iframeWindow, node, 1);
-                }
-            }
-        }
-    }
-
-    function handleKeydown(e) {
-        if (!isEditMode) return;
-        
-        // --- 새로고침(F5) 방지 로직 (Iframe 내부) ---
-        if (e.key === 'F5' || (e.ctrlKey && (e.key === 'r' || e.key === 'R'))) {
-            e.preventDefault();
-            showToast("수정 모드 중에는 새로고침(F5)을 할 수 없습니다. 보기 모드로 전환해 주세요.", true);
-            return;
-        }
-        
-        var isTab = e.key === 'Tab';
-        var isShiftBack = (e.key === 'Backspace' && e.shiftKey) || (e.key === 'Tab' && e.shiftKey);
-        
-        if (isTab || isShiftBack) {
-            var iframeWindow = document.getElementById('modalIframe').contentWindow;
-            var sel = iframeWindow.getSelection();
-            if (!sel.rangeCount) return;
-            
-            var range = sel.getRangeAt(0);
-            var block = getBlockContainer(range.startContainer);
-            if (!block) return;
-            
-            if (isTab) e.preventDefault(); 
-
-            var state = -1; 
-            var firstChild = block.firstChild;
-            var textNode = getFirstTextNode(block);
-            
-            if (firstChild && firstChild.tagName === 'INPUT' && firstChild.type === 'checkbox') {
-                state = 0;
-            } else if (textNode && textNode.textContent.match(/^\s*-\s/)) {
-                state = 1;
-            } else if (textNode && textNode.textContent.match(/^\s*:\s/)) {
-                state = 2;
-            }
-            
-            var currentIndent = parseInt(block.style.marginLeft || '0', 10);
-            
-            if (isTab && !e.shiftKey) { 
-                if (state === 0) { 
-                    block.removeChild(firstChild);
-                    var remaining = textNode ? textNode.textContent.replace(/^[\s\u200B]*/, '') : '';
-                    if (!textNode) {
-                        textNode = iframeWindow.document.createTextNode('');
-                        block.insertBefore(textNode, block.firstChild);
-                    }
-                    textNode.textContent = '- ' + (remaining === '' ? '\u200B' : remaining);
-                    block.style.marginLeft = (currentIndent + 20) + 'px';
-                    restoreCaret(iframeWindow, textNode, 2);
-                } else if (state === 1) { 
-                    var remaining = textNode.textContent.replace(/^\s*-\s*[\u200B]*/, '');
-                    textNode.textContent = ': ' + (remaining === '' ? '\u200B' : remaining);
-                    block.style.marginLeft = (currentIndent + 20) + 'px';
-                    restoreCaret(iframeWindow, textNode, 2);
-                } else if (state === 2 || state === -1) { 
-                    block.style.marginLeft = (currentIndent + 20) + 'px'; 
-                }
-            } else if (isShiftBack) { 
-                if (state === 2) { 
-                    e.preventDefault();
-                    var remaining = textNode.textContent.replace(/^\s*:\s*[\u200B]*/, '');
-                    textNode.textContent = '- ' + (remaining === '' ? '\u200B' : remaining);
-                    block.style.marginLeft = Math.max(0, currentIndent - 20) + 'px';
-                    restoreCaret(iframeWindow, textNode, 2);
-                } else if (state === 1) { 
-                    e.preventDefault();
-                    var remaining = textNode.textContent.replace(/^\s*-\s*[\u200B]*/, '');
-                    var chk = iframeWindow.document.createElement('input');
-                    chk.type = 'checkbox';
-                    chk.className = 'memo-checkbox';
-                    block.insertBefore(chk, block.firstChild);
-                    block.style.marginLeft = Math.max(0, currentIndent - 20) + 'px';
-                    
-                    textNode.textContent = ' ' + (remaining === '' ? '\u200B' : remaining);
-                    restoreCaret(iframeWindow, textNode, 1);
-                } else if (state === 0 || state === -1) { 
-                    if (currentIndent > 0) e.preventDefault();
-                    block.style.marginLeft = Math.max(0, currentIndent - 20) + 'px';
-                }
-            }
-        }
-    }
-
-    function handleKeyup(e) {
-        if (!isEditMode) return;
-        checkSelection(); 
-        
-        if (e.key === 'Enter' && !e.shiftKey) {
-            var iframeWindow = document.getElementById('modalIframe').contentWindow;
-            var sel = iframeWindow.getSelection();
-            if (!sel.rangeCount) return;
-            
-            var block = getBlockContainer(sel.anchorNode);
-            if (!block) return;
-            var prevBlock = block.previousElementSibling;
-            
-            if (prevBlock) {
-                var state = -1;
-                var prevFirstChild = prevBlock.firstChild;
-                var prevTextNode = getFirstTextNode(prevBlock);
-                
-                if (prevFirstChild && prevFirstChild.tagName === 'INPUT' && prevFirstChild.type === 'checkbox') state = 0;
-                else if (prevTextNode && prevTextNode.textContent.match(/^\s*-\s/)) state = 1;
-                else if (prevTextNode && prevTextNode.textContent.match(/^\s*:\s/)) state = 2;
-                
-                if (state !== -1) {
-                    var prevIsEmpty = false;
-                    var cleanPrevText = prevBlock.textContent.replace(/[\u200B\s]/g, '');
-                    
-                    if (state === 0 && cleanPrevText === '') prevIsEmpty = true;
-                    if (state === 1 && cleanPrevText === '-') prevIsEmpty = true;
-                    if (state === 2 && cleanPrevText === ':') prevIsEmpty = true;
-
-                    if (prevIsEmpty) {
-                        block.parentNode.removeChild(block);
-                        prevBlock.innerHTML = '<br>';
-                        prevBlock.style.marginLeft = '0px';
-                        restoreCaret(iframeWindow, prevBlock, 0);
-                        return;
-                    }
-
-                    block.style.marginLeft = prevBlock.style.marginLeft;
-                    
-                    var brs = block.querySelectorAll('br');
-                    brs.forEach(function(br) { br.parentNode.removeChild(br); });
-                    
-                    if (state === 0 && (!block.firstChild || block.firstChild.tagName !== 'INPUT')) {
-                        var chk = iframeWindow.document.createElement('input');
-                        chk.type = 'checkbox';
-                        chk.className = 'memo-checkbox';
-                        block.insertBefore(chk, block.firstChild);
-                        
-                        var textNode = getFirstTextNode(block);
-                        if (!textNode) {
-                            textNode = iframeWindow.document.createTextNode('');
-                            block.appendChild(textNode);
-                        }
-                        var remaining = textNode.textContent.replace(/^[\s\u200B]*/, '');
-                        textNode.textContent = ' ' + (remaining === '' ? '\u200B' : remaining);
-                        
-                        restoreCaret(iframeWindow, textNode, 1);
-                    } else if (state === 1 && !block.textContent.match(/^\s*-\s/)) {
-                        var textNode = getFirstTextNode(block);
-                        if (!textNode) {
-                            textNode = iframeWindow.document.createTextNode('');
-                            block.appendChild(textNode);
-                        }
-                        var remaining = textNode.textContent.replace(/^[\s\u200B]*/, '');
-                        textNode.textContent = '- ' + (remaining === '' ? '\u200B' : remaining);
-                        
-                        restoreCaret(iframeWindow, textNode, 2);
-                    } else if (state === 2 && !block.textContent.match(/^\s*:\s/)) {
-                        var textNode = getFirstTextNode(block);
-                        if (!textNode) {
-                            textNode = iframeWindow.document.createTextNode('');
-                            block.appendChild(textNode);
-                        }
-                        var remaining = textNode.textContent.replace(/^[\s\u200B]*/, '');
-                        textNode.textContent = ': ' + (remaining === '' ? '\u200B' : remaining);
-                        
-                        restoreCaret(iframeWindow, textNode, 2);
-                    }
-                }
-            }
-        }
-    }
-
-    function checkSelection() {
-        if (!isEditMode) return;
-        setTimeout(() => {
-            var iframe = document.getElementById('modalIframe');
-            if (!iframe.contentWindow) return;
-            
-            var sel = iframe.contentWindow.getSelection();
-            var toolbar = document.getElementById('floatingToolbar');
-
-            if (sel && sel.toString().trim().length > 0 && sel.rangeCount > 0) {
-                var range = sel.getRangeAt(0);
-                var rect = range.getBoundingClientRect();
-                var iframeRect = iframe.getBoundingClientRect();
-
-                var top = iframeRect.top + rect.top - 50; 
-                var left = iframeRect.left + rect.left + (rect.width / 2);
-
-                if (top < iframeRect.top) {
-                    top = iframeRect.top + rect.bottom + 15; 
-                }
-
-                toolbar.style.top = top + 'px';
-                toolbar.style.left = left + 'px';
-                toolbar.style.display = 'flex';
-            } else {
-                hideToolbar();
-            }
-        }, 10); 
-    }
-
-    function hideToolbar() {
-        document.getElementById('floatingToolbar').style.display = 'none';
-    }
-
-    // 새롭게 추가된 [동적 줄 간격 조절 기능] 함수
-    function applyLineSpacing(val) {
-        if(!val) return;
-        var parts = val.split('|');
-        var newLineHeight = parts[0];
-        var newMargin = parts[1];
-        
-        var iframe = document.getElementById('modalIframe');
-        if(!iframe || !iframe.contentDocument) return;
-        var iframeDoc = iframe.contentDocument;
-        
-        var styleEl = iframeDoc.getElementById('memo-forced-style');
-        if (styleEl) {
-            // 현재 화면의 강제 CSS 속성을 새로운 변수로 덮어쓰기
-            styleEl.innerHTML = `
-    body { padding: 40px !important; background: #fff !important; line-height: ${newLineHeight} !important; word-break: keep-all !important; font-family: 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif !important; color: #333 !important; }
-    p, li, div { margin-top: ${newMargin} !important; margin-bottom: ${newMargin} !important; line-height: ${newLineHeight} !important; }
-    div[style*="margin: 0 auto"], div[style*="margin:0 auto"] { margin-top: 0 !important; margin-bottom: 0 !important; }
-    h1 { color: #1e3a8a !important; border-bottom: 2px solid #e5e7eb !important; padding-bottom: 10px !important; margin-bottom: 20px !important; margin-top: 0 !important; }
-    h2, h3, h4 { margin-top: 16px !important; margin-bottom: 8px !important; }
-    img { max-width: 85% !important; height: auto !important; border-radius: 8px !important; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08) !important; border: 1px solid #f3f4f6 !important; display: block !important; margin: 16px auto !important; }
-    figure { text-align: center !important; margin: 16px auto !important; }
-    .memo-checkbox { width: 16px !important; height: 16px !important; accent-color: #3b82f6 !important; cursor: pointer !important; vertical-align: middle !important; margin-right: 8px !important; margin-top: -2px !important; }
-    *:has(> .memo-checkbox:checked) { text-decoration: line-through !important; color: #9ca3af !important; transition: all 0.2s ease !important; }
-    .memo-checkbox:checked { accent-color: #9ca3af !important; }
-    body:not([contenteditable='true']) img { cursor: zoom-in !important; transition: transform 0.2s !important; }
-    body:not([contenteditable='true']) img:hover { transform: scale(1.02) !important; }
-            `;
-            
-            // 즉시 백그라운드 메모 스토리지에 덮어쓰기 저장 (다음 열 때 유지됨)
-            var updatedHTML = "<!doctype html>\n" + iframeDoc.documentElement.outerHTML;
-            memoStorage.set(currentTemplateId, updatedHTML);
-        }
-        
-        document.getElementById('lineSpacingSelect').value = ""; 
-        iframe.contentWindow.focus();
-    }
-
-    function applyFormat(command) {
-        var iframe = document.getElementById('modalIframe');
-        iframe.contentDocument.execCommand(command, false, null);
-        iframe.contentWindow.focus();
-    }
-
-    function applyColor(color) {
-        var iframe = document.getElementById('modalIframe');
-        iframe.contentDocument.execCommand('styleWithCSS', false, true);
-        iframe.contentDocument.execCommand('foreColor', false, color);
-        iframe.contentWindow.focus();
-    }
-
-    function applyFontSize(size) {
-        if(!size) return;
-        var iframe = document.getElementById('modalIframe');
-        iframe.contentDocument.execCommand('styleWithCSS', false, false);
-        iframe.contentDocument.execCommand('fontSize', false, size);
-        iframe.contentWindow.focus();
-        document.getElementById('fontSizeSelect').value = ""; 
-    }
-
-    function updateModalUI() {
-        var editBtn = document.getElementById('editBtn');
-        var exportHtmlBtn = document.getElementById('exportHtmlBtn');
-        
-        if(isEditMode) {
-            editBtn.innerHTML = "👁️ 보기 모드";
-            editBtn.classList.add('active');
-            exportHtmlBtn.style.display = "none";
-        } else {
-            editBtn.innerHTML = "✏️ 수정 모드";
-            editBtn.classList.remove('active');
-            exportHtmlBtn.style.display = "inline-block";
-        }
-        document.getElementById('imgBtn').style.display = isEditMode ? "inline-block" : "none";
-    }
-    
-    function exportMemoHTML() {
-        var iframeDoc = document.getElementById('modalIframe').contentDocument;
-        if(!iframeDoc) return;
-        
-        var title = document.getElementById('modalTitle').innerText;
-        
-        var s = iframeDoc.getElementById('memo-runtime-script');
-        if (s) s.remove();
-
-        var htmlString = iframeDoc.documentElement.outerHTML;
-        
-        if (!htmlString.includes('id="standaloneLightbox"')) {
-            var lightboxPayload = `
-<!-- Standalone Lightbox Overlay -->
-<div id="standaloneLightbox" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background-color: rgba(0, 0, 0, 0.85); display: none; justify-content: center; align-items: center; z-index: 100000; backdrop-filter: blur(5px); overflow: hidden; margin: 0; padding: 0;">
-    <img src="" id="standaloneLightboxImg" style="max-width: 90vw; max-height: 90vh; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); cursor: grab; user-select: none; transition: transform 0.1s ease-out;" alt="확대된 이미지">
-</div>
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        var overlay = document.getElementById('standaloneLightbox');
-        var img = document.getElementById('standaloneLightboxImg');
-        var lbScale = 1;
-        var lbTx = 0;
-        var lbTy = 0;
-        var lbIsDragging = false;
-        var lbStartX = 0;
-        var lbStartY = 0;
-
-        document.body.addEventListener('click', function(e) {
-            if (e.target.tagName === 'IMG' && e.target.id !== 'standaloneLightboxImg' && document.body.contentEditable !== 'true') {
-                lbScale = 1; lbTx = 0; lbTy = 0;
-                img.style.transform = 'translate(0px, 0px) scale(1)';
-                img.src = e.target.src;
-                overlay.style.display = 'flex';
-            }
-        });
-
-        overlay.addEventListener('mousedown', function(e) {
-            if (e.target === overlay) {
-                overlay.style.display = 'none';
-            }
-        });
-
-        img.addEventListener('wheel', function(e) {
-            if (e.shiftKey) {
-                e.preventDefault();
-                var zoomSensitivity = 0.15;
-                if (e.deltaY < 0) {
-                    lbScale += zoomSensitivity;
-                } else {
-                    lbScale -= zoomSensitivity;
-                }
-                lbScale = Math.min(Math.max(0.2, lbScale), 10);
-                img.style.transform = 'translate(' + lbTx + 'px, ' + lbTy + 'px) scale(' + lbScale + ')';
-            }
-        }, { passive: false });
-
-        img.addEventListener('mousedown', function(e) {
-            e.preventDefault();
-            lbIsDragging = true;
-            img.style.cursor = 'grabbing';
-            img.style.transition = 'none';
-            lbStartX = e.clientX - lbTx;
-            lbStartY = e.clientY - lbTy;
-        });
-
-        window.addEventListener('mousemove', function(e) {
-            if (!lbIsDragging) return;
-            lbTx = e.clientX - lbStartX;
-            lbTy = e.clientY - lbStartY;
-            img.style.transform = 'translate(' + lbTx + 'px, ' + lbTy + 'px) scale(' + lbScale + ')';
-        });
-
-        window.addEventListener('mouseup', function(e) {
-            if (lbIsDragging) {
-                lbIsDragging = false;
-                img.style.cursor = 'grab';
-                img.style.transition = 'transform 0.1s ease-out';
-            }
-        });
-    });
-<` + `/script>
-            `;
-            htmlString = htmlString.replace(/<\/body>/i, lightboxPayload + '\n</body>');
-        }
-        
-        var htmlContent = "<!doctype html>\n" + htmlString;
-        var safeFileName = title.replace(/[\/\\:*?"<>|]/g, "_").replace(/\s+/g, '_');
-        downloadFile(htmlContent, safeFileName + ".html", "text/html");
-    }
-
-    function handleImageInsert(event) {
-        var file = event.target.files[0];
-        if (!file) return;
-
-        var fileName = file.name;
-        var imagePath = "assets/" + fileName;
-
-        var iframe = document.getElementById('modalIframe');
-        var iframeDoc = iframe.contentDocument;
-
-        iframe.contentWindow.focus();
-        
-        var img = iframeDoc.createElement('img');
-        img.src = imagePath;
-        img.style.maxWidth = '85%';
-        img.style.height = 'auto';
-        img.style.borderRadius = '8px';
-        img.style.margin = '16px auto';
-        img.style.display = 'block';
-        img.style.boxShadow = '0 4px 15px rgba(0, 0, 0, 0.08)';
-        img.style.border = '1px solid #f3f4f6';
-        
-        var sel = iframe.contentWindow.getSelection();
-        if (sel && sel.rangeCount > 0) {
-            var range = sel.getRangeAt(0);
-            range.insertNode(img);
-            range.setStartAfter(img);
-            range.setEndAfter(img);
-            sel.removeAllRanges();
-            sel.addRange(range);
-        } else {
-            iframeDoc.body.appendChild(img);
-        }
-        
-        showToast(`[안내] '${fileName}' 이미지가 문서에 삽입되었습니다. 실제 파일은 assets 폴더에 복사해 주세요.`);
-        event.target.value = "";
-    }
+    function hideToolbar() {}
 
     function updateGroupName(tabId, newName, h2El) {
         var trimmedName = newName.trim();
@@ -2052,28 +1322,9 @@
         showPrompt("새로운 메모의 제목을 입력하세요:", "", function(title) {
             if (!title || title.trim() === "") return;
             title = title.trim();
-            var defaultHtml = `<!doctype html><html><head></head><body><div style="width: 100%; max-width: 800px; margin: 0 auto;"><h1>${title}</h1><p id="init-focus">여기에 내용을 작성해주세요.</p></div></body></html>`;
-            
+            var defaultHtml = wrapMemoBody(title, `<p><br></p>`);
             var docId = addMemoToList(targetListId, title, defaultHtml);
-            openRawHtml(docId, title, function() {
-                if (!isEditMode) {
-                    toggleEditMode();
-                }
-                var iframe = document.getElementById('modalIframe');
-                if (iframe && iframe.contentWindow) {
-                    iframe.contentWindow.focus();
-                    var doc = iframe.contentDocument;
-                    var targetP = doc.getElementById('init-focus');
-                    if (targetP) {
-                        var sel = iframe.contentWindow.getSelection();
-                        var range = doc.createRange();
-                        range.selectNodeContents(targetP); 
-                        sel.removeAllRanges();
-                        sel.addRange(range);
-                        targetP.removeAttribute('id'); 
-                    }
-                }
-            });
+            openRawHtml(docId, title, function() {});
         });
     }
 
@@ -2094,30 +1345,18 @@
         });
     }
 
-    function closeModal() {
-        if(isEditMode) toggleEditMode(); 
-        var modalOverlay = document.getElementById('documentModal');
-        var modalIframe = document.getElementById('modalIframe');
-        modalOverlay.style.display = 'none';
-        modalIframe.srcdoc = ''; 
-        document.body.style.overflow = ''; 
-        hideToolbar();
-    }
-
     // ==========================================
-    // 개편된 데이터 추출 및 저장 로직 (HTML 대신 JS/JSON 활용)
+    // 개편된 데이터 추출 및 저장 로직 (JSON 활용)
     // ==========================================
 
     function exportMemo(docId, title) {
         var content = memoStorage.get(docId);
         if(!content) return;
-        
         var data = {
             type: "MemoHubMemo",
             title: title,
             content: content
         };
-        
         downloadFile(JSON.stringify(data, null, 2), title.replace(/[\/\\:*?"<>|]/g, "_") + ".json", "application/json");
     }
 
@@ -2133,11 +1372,10 @@
             var link = wrapper.querySelector('.link-card');
             var rawTitle = link.innerText;
             var title = rawTitle.startsWith('📄 ') || rawTitle.startsWith('📝 ') ? rawTitle.substring(2).trim() : rawTitle.trim();
-            
             var onclickStr = link.getAttribute('onclick');
             var match = onclickStr.match(/openRawHtml\('([^']+)'/);
             if(match && match[1]) {
-                var content = memoStorage.get(match[1]); 
+                var content = memoStorage.get(match[1]);
                 if (content) {
                     memos.push({ id: match[1], title: title, content: content });
                 }
@@ -2149,7 +1387,6 @@
             groupName: groupName,
             memos: memos
         };
-
         downloadFile(JSON.stringify(data, null, 2), groupName.replace(/[\/\\:*?"<>|]/g, "_") + "_Group.json", "application/json");
     }
 
@@ -2167,7 +1404,7 @@
                 var data = JSON.parse(e.target.result);
                 if(data.type !== "MemoHubMemo") throw new Error("Invalid format");
                 addMemoToList(targetListIdForImport, data.title, data.content);
-                showToast(`'${data.title}' 메모를 성공적으로 불러왔습니다.`);
+                showToast(`'${data.title}' 메모를 불러왔습니다.`);
             } catch(err) {
                 showToast("올바른 Memo Hub 메모 파일(.json)이 아닙니다.", true);
             }
@@ -2189,7 +1426,7 @@
                 var data = JSON.parse(e.target.result);
                 if(data.type !== "MemoHubGroup") throw new Error("Invalid format");
                 createGroupFromData(data.groupName, data.memos);
-                showToast(`'${data.groupName}' 그룹을 성공적으로 불러왔습니다.`);
+                showToast(`'${data.groupName}' 그룹을 불러왔습니다.`);
             } catch(err) {
                 showToast("올바른 Memo Hub 그룹 파일(.json)이 아닙니다.", true);
             }
@@ -2198,37 +1435,15 @@
         reader.readAsText(file);
     }
 
-    // ==========================================
-    // 수정 모드 시 새로고침(F5) 및 페이지 이탈 방지
-    // ==========================================
-    window.addEventListener('keydown', function(e) {
-        if (isEditMode) {
-            if (e.key === 'F5' || (e.ctrlKey && (e.key === 'r' || e.key === 'R'))) {
-                e.preventDefault();
-                showToast("수정 모드 중에는 새로고침(F5)을 할 수 없습니다. 보기 모드로 전환해 주세요.", true);
-            }
-        }
-    });
-
-    window.addEventListener('beforeunload', function(e) {
-        // Electron 환경에서 e.returnValue를 빈 문자열이라도 설정하거나 e.preventDefault()를
-        // 호출하면 loadURL() 등 Navigation 이동이 완전히 차단(멈춤)되는 현상이 발생함.
-        // 따라서 수정 모드일 때 이탈을 감지하되, isEditMode를 강제로 false로 전환하여
-        // 이탈 자체는 허용하고 데이터는 자동 저장하는 방식으로 처리함.
-        if (isEditMode) {
-            // 수정 모드 강제 종료 (데이터 자동 저장)
+    window.addEventListener('beforeunload', function() {
+        if (memoEditor && memoEditor.isOpen() && currentTemplateId) {
             try {
-                var iframeDoc = document.getElementById('modalIframe').contentDocument;
-                if (iframeDoc) {
-                    var s = iframeDoc.getElementById('memo-runtime-script');
-                    if (s) s.remove();
-                    var updatedHTML = "<!doctype html>\n" + iframeDoc.documentElement.outerHTML;
-                    memoStorage.set(currentTemplateId, updatedHTML);
-                }
-            } catch(ex) {}
+                const st = memoEditor.getState();
+                memoStorage.set(currentTemplateId, wrapMemoBody(st.title || '제목 없음', st.html));
+                saveMemoToLocal();
+            } catch (_ex) {}
             isEditMode = false;
         }
-        // Navigation 이동을 절대 차단하지 않음 (returnValue 미설정)
     });
 </script>
 </head>
@@ -2238,7 +1453,7 @@
     
     <!-- 클릭하여 수정 가능한 메인 타이틀 영역 (JS 자동 로드 백업 버튼 추가) -->
     <div class="title-container">
-        <button class="icon-btn save-memo-btn" style="width: 32px; height: 32px; font-size: 1.5em; background: transparent; border: none; flex-shrink: 0; display:flex; align-items:center; justify-content:center; cursor: pointer; transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1); outline: none; padding: 0; color: #292524;" onmouseenter="this.style.transform='scale(1.1)'" onmouseleave="this.style.transform='scale(1)'" onmousedown="this.style.transform='scale(0.95)'" onmouseup="this.style.transform='scale(1.1)'" title="서버에 저장" onclick="exportAsJs()">
+        <button class="icon-btn save-memo-btn" style="width: 32px; height: 32px; font-size: 1.5em; background: transparent; border: none; flex-shrink: 0; display:flex; align-items:center; justify-content:center; cursor: pointer; transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1); outline: none; padding: 0; color: #292524;" onmouseenter="this.style.transform='scale(1.1)'" onmouseleave="this.style.transform='scale(1)'" onmousedown="this.style.transform='scale(0.95)'" onmouseup="this.style.transform='scale(1.1)'" title="서버에 저장" onclick="window.handleSaveToServer()">
             <svg width="32" height="32" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6 H30 L38 14 V42 A2 2 0 0 1 36 44 H12 A2 2 0 0 1 10 42 V8 A2 2 0 0 1 12 6 Z" /><polyline points="30,6 30,14 38,14" /><line x1="18" y1="24" x2="30" y2="24" /><line x1="18" y1="32" x2="30" y2="32" /></svg>
         </button>
         <h1 id="mainAppTitle" contenteditable="true" spellcheck="false" title="클릭하여 타이틀을 변경하세요" 
@@ -2302,68 +1517,8 @@
 <input type="file" id="memoImportInput" style="display:none;" accept=".json" onchange="handleMemoImport(event)">
 <input type="file" id="groupImportInput" style="display:none;" accept=".json" onchange="handleGroupImport(event)">
 
-<!-- 팝업 모달 HTML 영역 -->
-<div class="modal-overlay" id="documentModal">
-    <div class="modal-content">
-        <div class="modal-header">
-            <div class="modal-title" id="modalTitle">메모 제목</div>
-            <div class="modal-actions">
-                <button class="action-btn" onclick="exportMemoHTML()" id="exportHtmlBtn" style="background-color: #6366f1; color: white;">🌐 HTML 저장</button>
-                <button class="action-btn" onclick="toggleEditMode()" id="editBtn">✏️ 수정 모드</button>
-                
-                <input type="file" id="imageInput" style="display:none;" accept="image/*" onchange="handleImageInsert(event)">
-                <button class="action-btn" onclick="document.getElementById('imageInput').click()" id="imgBtn" style="display:none;">🖼️ 이미지 삽입</button>
-                
-                <button class="close-btn" onclick="closeModal()">닫기 ✕</button>
-            </div>
-        </div>
-        <iframe class="modal-body" id="modalIframe"></iframe>
-    </div>
-</div>
-
-<!-- 이미지 확대 라이트박스 오버레이 -->
-<div class="image-lightbox-overlay" id="imageLightbox">
-    <img src="" id="lightboxImg" class="image-lightbox-img" alt="확대된 이미지">
-</div>
-
-<!-- 플로팅 텍스트 편집 툴바 -->
-<div id="floatingToolbar" class="floating-toolbar">
-    <!-- 동적 줄 간격 조절용 셀렉트 박스 추가 -->
-    <select id="lineSpacingSelect" onchange="applyLineSpacing(this.value)" title="줄 간격">
-        <option value="">↕️ 간격</option>
-        <option value="1.0|0px">매우 좁게</option>
-        <option value="1.2|2px">좁게 (기본)</option>
-        <option value="1.5|8px">보통</option>
-        <option value="1.8|14px">넓게</option>
-        <option value="2.0|20px">매우 넓게</option>
-    </select>
-    <div class="divider"></div>
-
-    <select id="fontSizeSelect" onchange="applyFontSize(this.value)" title="폰트 크기">
-        <option value="">Aa ∨</option>
-        <option value="1">가장 작게</option>
-        <option value="2">작게</option>
-        <option value="3">보통</option>
-        <option value="4">조금 크게</option>
-        <option value="5">크게</option>
-        <option value="6">아주 크게</option>
-        <option value="7">최대 크기</option>
-    </select>
-    <div class="divider"></div>
-    
-    <button class="format-btn" onmousedown="event.preventDefault();" onclick="applyFormat('bold')" title="굵게" style="font-weight: bold;">B</button>
-    <button class="format-btn" onmousedown="event.preventDefault();" onclick="applyFormat('italic')" title="기울임" style="font-style: italic; font-family: serif;">i</button>
-    <button class="format-btn" onmousedown="event.preventDefault();" onclick="applyFormat('strikeThrough')" title="취소선" style="text-decoration: line-through;">S</button>
-    <button class="format-btn" onmousedown="event.preventDefault();" onclick="applyFormat('underline')" title="밑줄" style="text-decoration: underline;">U</button>
-    
-    <div class="divider"></div>
-    <button class="color-btn" style="background: #222; border-color: #666;" onmousedown="event.preventDefault();" onclick="applyColor('#333333')" title="기본(검정)"></button>
-    <button class="color-btn" style="background: #ef4444;" onmousedown="event.preventDefault();" onclick="applyColor('#ef4444')" title="빨강"></button>
-    <button class="color-btn" style="background: #f59e0b;" onmousedown="event.preventDefault();" onclick="applyColor('#f59e0b')" title="주황"></button>
-    <button class="color-btn" style="background: #047857;" onmousedown="event.preventDefault();" onclick="applyColor('#047857')" title="초록"></button>
-    <button class="color-btn" style="background: #1d4ed8;" onmousedown="event.preventDefault();" onclick="applyColor('#1d4ed8')" title="파랑"></button>
-    <button class="color-btn" style="background: #8b5cf6;" onmousedown="event.preventDefault();" onclick="applyColor('#8b5cf6')" title="보라"></button>
-</div>
+<!-- 통합 에디터 및 라이트박스는 yp-editor.js에서 생성됩니다 -->
+<section id="pdfExportRoot" aria-hidden="true"></section>
 
 <!-- ==========================================
      초기 가이드 메모 (DOM 파싱 후 자동 삭제 처리됨)

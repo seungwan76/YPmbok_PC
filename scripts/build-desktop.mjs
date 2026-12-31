@@ -18,7 +18,7 @@ const tauriDir = path.join(root, 'src-tauri');
 const stagingDir = path.join(root, 'dist');
 const releaseDir = path.join(root, 'release');
 
-const LOCAL_JS_LIBS = ['tailwind-cdn.js', 'sortable.min.js', 'mermaid.min.js'];
+const LOCAL_JS_LIBS = ['tailwind-cdn.js', 'sortable.min.js', 'mermaid.min.js', 'yp-editor.js'];
 const EXCLUDED_ROOT_HTML = new Set(['ypmind.html', 'ypmd.html', 'weekly_scrum.html']);
 const EXE_NAME = 'YPmbok.exe';
 

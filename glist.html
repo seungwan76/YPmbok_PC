@@ -14,6 +14,8 @@
   <meta name="theme-color" content="#edf4f3">
   
   <title>그룹형 리스트 통합 편집기</title>
+  <link rel="stylesheet" href="yp-editor.css">
+  <script src="yp-editor.js"></script>
 
   <style>
 :root {
@@ -298,159 +300,7 @@ h1:focus { border-color: var(--teal); background: #fff; }
 .doc-copy strong { font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 .doc-copy small { color: var(--muted); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* -----------------------------------------------------
- * [오리지널 에디터 모달]
- * ----------------------------------------------------- */
-.editor-modal {
-  /* 갤럭시탭 가상 키보드 방해를 막고 높이를 100dvh로 확정 */
-  width: min(1200px, calc(100% - 32px));
-  height: calc(100vh - 32px);
-  height: calc(100dvh - 32px);
-  max-height: calc(100vh - 32px);
-  max-height: calc(100dvh - 32px);
-  margin: auto;
-  padding: 0; border: 0; background: transparent; outline: 0;
-}
-.editor-modal::backdrop { background: rgba(20, 30, 32, .6); backdrop-filter: blur(6px); }
-
-/* 모달 전용 쉘 유지 (테두리 및 그림자) */
-.modal-shell { 
-  border: 1px solid rgba(214, 224, 225, .9);
-  border-radius: var(--radius);
-  background: var(--panel);
-  box-shadow: var(--shadow);
-  backdrop-filter: blur(18px);
-  display: flex; flex-direction: column; 
-  height: 100%; max-height: 100%; 
-  overflow: hidden; 
-}
-.modal-header { 
-  padding: 16px 24px; border-bottom: 1px solid var(--line); 
-  display: flex; justify-content: space-between; align-items: center; background: #fbfcfc; 
-  flex-shrink: 0; 
-}
-.modal-header h2 { font-size: clamp(1.4rem, 4vw, 2.2rem); line-height: 1.1; margin: 0; transform: translateY(3px); word-break: keep-all; color: var(--teal-dark); }
-
-/* 본문 영역 내부 스크롤 강제 적용 */
-.modal-body { 
-  flex: 1; min-height: 0; 
-  overflow-y: auto; 
-  display: flex; flex-direction: column; padding: 20px 24px; gap: 16px; position: relative; 
-  background: #fff;
-}
-.modal-footer { 
-  padding: 16px 24px; border-top: 1px solid var(--line); 
-  display: flex; align-items: center; justify-content: space-between; background: #fbfcfc; 
-  flex-shrink: 0; 
-}
-
-.edit-fields { display: grid; gap: 12px; margin-bottom: 8px; flex-shrink: 0; }
-.edit-fields label { display: grid; gap: 4px; }
-.edit-fields span { font-size: 0.75rem; font-weight: 800; color: var(--muted); }
-.edit-fields input, .edit-fields select {
-  height: 40px; border: 1px solid var(--line); border-radius: 8px;
-  padding: 0 12px; font-weight: 700; font-size: 0.95rem; background: #fff; color: var(--ink); outline: 0;
-}
-
-.editor-frame { 
-  display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; background: #fff; 
-  transition: 0.2s; flex: 1 0 auto;
-}
-.editor-frame.editing { box-shadow: 0 0 0 3px rgba(17, 107, 99, .12); border-color: var(--teal); }
-
-.editor-toolbar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px 12px;
-  background: #f5f8f8; border-bottom: 1px solid var(--line);
-  position: sticky; top: -20px; z-index: 10; border-radius: 7px 7px 0 0;
-}
-.editor-toolbar button, .editor-toolbar select {
-  height: 36px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); outline: 0; transition: 0.2s;
-}
-.editor-toolbar button { width: 36px; display: grid; place-items: center; }
-.editor-toolbar button svg { width: 18px; height: 18px; }
-.editor-toolbar button:hover, .editor-toolbar select:hover { background: #eef5f5; color: var(--teal-dark); }
-.editor-toolbar select { padding: 0 10px; font-weight: 600; font-size: 0.9rem; cursor: pointer; }
-
-.color-picker-wrap { position: relative; }
-#colorMenuBtn { 
-  width: 36px; height: 36px; display: grid; place-items: center; 
-  border: 1px solid transparent; border-radius: 6px; background: transparent; 
-  color: var(--muted); cursor: pointer; transition: 0.2s; 
-}
-#colorMenuBtn:hover { background: #eef5f5; color: var(--teal-dark); }
-#colorMenuBtn svg { width: 18px; height: 18px; pointer-events: none; }
-
-.color-dropdown {
-  position: absolute; top: 100%; left: 0; margin-top: 6px;
-  background: #fff; border: 1px solid var(--line); border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.12); padding: 10px;
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
-  z-index: 100; width: 120px;
-}
-.color-dropdown.hidden { display: none; }
-.color-swatch {
-  width: 26px; height: 26px; border-radius: 6px; cursor: pointer;
-  border: 1px solid rgba(0,0,0,0.08); transition: transform 0.1s;
-}
-.color-swatch:hover { transform: scale(1.15); box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
-.color-custom {
-  grid-column: 1 / -1; display: flex; align-items: center; justify-content: center;
-  padding: 6px 0 2px; font-size: 0.8rem; color: var(--muted); cursor: pointer;
-  border-top: 1px solid var(--line); margin-top: 4px; position: relative; transition: 0.2s;
-}
-.color-custom:hover { color: var(--teal-dark); font-weight: 800; }
-.color-custom input[type="color"] {
-  position: absolute; opacity: 0; width: 100%; height: 100%; cursor: pointer; left: 0; top: 0;
-}
-
-.toolbar-divider { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
-.toolbar-spacer { flex: 1; }
-
-.rich-content {
-  min-height: 200px; padding: 16px 20px; outline: 0;
-  color: #263233; font-size: 1.05rem; line-height: 1.4; 
-}
-.rich-content p { margin: 0.35em 0; } 
-
-.rich-content:empty::before { content: attr(placeholder); color: #b0bcbc; pointer-events: none; }
-.rich-content h1, .rich-content h2, .rich-content h3 { margin: .8em 0 .4em; line-height: 1.2; }
-.rich-content h1 { font-size: 1.6rem; border-bottom: 1px solid var(--line); padding-bottom: .2em; }
-.rich-content img, .rich-content object { max-width: 100%; border-radius: 8px; box-shadow: 0 8px 24px rgba(30, 45, 48, .1); cursor: zoom-in; margin: 12px 0; }
-.rich-content ul, .rich-content ol { padding-left: 1.8rem; margin: 0.5em 0; }
-.rich-content li { margin-bottom: 0.4em; }
-
-/* 체크리스트 */
-.task-list-item { display: flex; align-items: flex-start; gap: .6rem; margin: .5em 0; }
-.task-list-item input { width: 1.1rem; height: 1.1rem; margin-top: .4rem; accent-color: var(--teal); cursor: pointer; }
-.task-list-item input:checked + .task-text { color: #9aa6a8; text-decoration: line-through; }
-.task-text { flex: 1; outline: 0; min-height: 1.5rem; }
-
-.meta-pill { color: var(--muted); font-size: 0.85rem; font-weight: 600; }
-.footer-actions { display: flex; gap: 10px; }
-
-/* -----------------------------------------------------
- * [이미지 라이트박스 뷰어 - 모바일 및 태블릿 최적화]
- * ----------------------------------------------------- */
-.image-lightbox { 
-  position: fixed; top: 0; left: 0; margin: 0; padding: 0; border: 0; outline: 0;
-  width: 100%; height: 100%; max-width: 100%; max-height: 100%;
-  height: 100dvh; max-height: 100dvh; 
-  background: #000; overflow: hidden; 
-}
-.image-lightbox::backdrop { background: rgba(0, 0, 0, .85); backdrop-filter: blur(6px); }
-
-.lb-shell { width: 100%; height: 100%; display: flex; flex-direction: column; }
-.lb-header { flex-shrink: 0; padding: 16px 24px; background: rgba(0,0,0,0.85); color: #fff; display: flex; justify-content: space-between; align-items: center; z-index: 10; }
-.lb-stage { 
-  flex: 1; min-height: 0; overflow: hidden; position: relative;
-  display: flex; align-items: center; justify-content: center;
-  background: #111; touch-action: none; cursor: grab; user-select: none;
-}
-.lb-stage:active { cursor: grabbing; }
-.lb-stage img { 
-  max-width: none; border-radius: 4px; transform-origin: center;
-  will-change: transform; transition: transform 0.15s ease-out;
-}
+/* 통합 에디터 및 라이트박스 스타일은 yp-editor.css에서 공통 관리 */
 
 #pdfExportRoot { display: none; }
 
@@ -692,7 +542,6 @@ h1:focus { border-color: var(--teal); background: #fff; }
 </head>
 <body>
   <input id="jsonInput" class="hidden" type="file" accept=".json,.js">
-  <input id="imageInput" class="hidden" type="file" accept="image/*">
 
   <main class="app-shell">
     <header class="hero-panel">
@@ -760,102 +609,7 @@ h1:focus { border-color: var(--teal); background: #fff; }
     </div>
   </main>
 
-  <dialog class="editor-modal" id="editorModal">
-    <div class="modal-shell">
-      <header class="modal-header">
-        <div><p class="section-kicker">Workspace Editor</p><h2 style="font-size: 1.4rem; margin: 0; color: var(--teal-dark);">문서 편집</h2></div>
-        <div class="modal-actions" style="display:flex; gap:8px;">
-          <button class="icon-button danger-text" id="deleteCurrentBtn" title="삭제"><i data-lucide="trash-2"></i></button>
-          <button class="icon-button" id="closeModalBtn" title="닫기(취소)"><i data-lucide="x"></i></button>
-        </div>
-      </header>
-      
-      <div class="modal-body">
-        
-        <div class="edit-fields" id="editFields">
-          <label>
-            <span>문서 제목</span>
-            <input id="modalTitleInput" type="text" placeholder="문서 제목을 입력하세요">
-          </label>
-          <label>
-            <span>소속 그룹</span>
-            <select id="modalGroupSelect"></select>
-          </label>
-        </div>
-
-        <div class="editor-frame" id="editorFrame">
-          <div class="editor-toolbar" id="editorToolbar">
-            <select id="blockFormat">
-              <option value="">문단 형식</option>
-              <option value="H1">제목 1</option>
-              <option value="H2">제목 2</option>
-              <option value="H3">제목 3</option>
-              <option value="P">본문</option>
-            </select>
-            <div class="toolbar-divider"></div>
-            <button type="button" data-command="bold" title="굵게"><i data-lucide="bold"></i></button>
-            <button type="button" data-command="italic" title="기울임"><i data-lucide="italic"></i></button>
-            <button type="button" data-command="underline" title="밑줄"><i data-lucide="underline"></i></button>
-            <button type="button" data-command="strikeThrough" title="취소선"><i data-lucide="strikethrough"></i></button>
-            <div class="toolbar-divider"></div>
-            <button type="button" data-command="justifyLeft" title="좌측 정렬"><i data-lucide="align-left"></i></button>
-            <button type="button" data-command="justifyCenter" title="중앙 정렬"><i data-lucide="align-center"></i></button>
-            <button type="button" data-command="justifyRight" title="우측 정렬"><i data-lucide="align-right"></i></button>
-            <div class="toolbar-divider"></div>
-            <button type="button" data-command="insertUnorderedList" title="글머리 기호"><i data-lucide="list"></i></button>
-            <button type="button" data-command="insertOrderedList" title="번호 매기기"><i data-lucide="list-ordered"></i></button>
-            <button type="button" id="taskBtn" title="체크박스"><i data-lucide="check-square"></i></button>
-            <div class="toolbar-divider"></div>
-            <button type="button" id="linkBtn" title="링크"><i data-lucide="link"></i></button>
-            
-            <div class="color-picker-wrap" title="글자 색상">
-              <button type="button" id="colorMenuBtn"><i data-lucide="type"></i></button>
-              <div class="color-dropdown hidden" id="colorDropdown">
-                <div class="color-swatch" data-color="#263233" style="background:#263233;" title="검정"></div>
-                <div class="color-swatch" data-color="#e03e3e" style="background:#e03e3e;" title="빨강"></div>
-                <div class="color-swatch" data-color="#d9730d" style="background:#d9730d;" title="주황"></div>
-                <div class="color-swatch" data-color="#0b6e99" style="background:#0b6e99;" title="파랑"></div>
-                <div class="color-swatch" data-color="#0f7b6c" style="background:#0f7b6c;" title="초록"></div>
-                <div class="color-swatch" data-color="#6940a5" style="background:#6940a5;" title="보라"></div>
-                <div class="color-custom" title="기타 색상">
-                  <span>기타</span>
-                  <input id="colorInput" type="color" value="#116b63">
-                </div>
-              </div>
-            </div>
-
-            <span class="toolbar-spacer"></span>
-            <button type="button" id="imageBtn" title="이미지 첨부"><i data-lucide="image-plus"></i></button>
-            <button type="button" id="exportCurrentPdfBtn" title="현재 문서 PDF 출력"><i data-lucide="file-down"></i></button>
-          </div>
-
-          <div id="editorContent" class="rich-content" placeholder="이곳을 클릭하여 내용을 자유롭게 입력하세요." contenteditable="true"></div>
-        </div>
-      </div>
-      
-      <footer class="modal-footer">
-        <div class="meta-pill" id="modalMeta"></div>
-        <div class="footer-actions">
-          <button class="tool-button solid" id="editSaveBtn"><i data-lucide="save"></i><span>수정 완료</span></button>
-        </div>
-      </footer>
-    </div>
-  </dialog>
-
-  <dialog class="image-lightbox" id="imageLightbox">
-    <div class="lb-shell">
-      <header class="lb-header">
-        <h2 id="lbTitle" style="font-size:1.1rem; margin:0; opacity:0.9;">이미지 미리보기</h2>
-        <div style="display:flex; align-items:center; gap:20px;">
-          <span id="lbZoomVal" style="font-size:1rem; font-weight:800;">100%</span>
-          <button class="icon-button" id="closeLbBtn" style="color:#fff;" title="닫기"><i data-lucide="x"></i></button>
-        </div>
-      </header>
-      <div class="lb-stage" id="lbStage">
-        <img id="lbImg" alt="확대 이미지">
-      </div>
-    </div>
-  </dialog>
+  <!-- 통합 에디터 및 라이트박스는 yp-editor.js에서 생성됩니다 -->
 
   <section id="pdfExportRoot" aria-hidden="true"></section>
 
@@ -1016,32 +770,54 @@ const els = {
   importBtn: document.querySelector("#importBtn"),
   exportJsonBtn: document.querySelector("#exportJsonBtn"),
   exportPdfBtn: document.querySelector("#exportPdfBtn"),
-  exportCurrentPdfBtn: document.querySelector("#exportCurrentPdfBtn"),
   exportDefaultBtn: document.querySelector("#exportDefaultBtn"),
   newGroupBtn: document.querySelector("#newGroupBtn"),
   toggleDoneBtn: document.querySelector("#toggleDoneBtn"),
-  modal: document.querySelector("#editorModal"),
-  
-  modalTitleInput: document.querySelector("#modalTitleInput"),
-  modalGroupSelect: document.querySelector("#modalGroupSelect"),
-  
-  editorToolbar: document.querySelector("#editorToolbar"),
-  editorContent: document.querySelector("#editorContent"),
-  modalMeta: document.querySelector("#modalMeta"),
-  editSaveBtn: document.querySelector("#editSaveBtn"),
-  closeModalBtn: document.querySelector("#closeModalBtn"),
-  deleteCurrentBtn: document.querySelector("#deleteCurrentBtn"),
-  
-  lb: document.querySelector("#imageLightbox"),
-  lbImg: document.querySelector("#lbImg"),
-  lbStage: document.querySelector("#lbStage"),
-  lbZoomVal: document.querySelector("#lbZoomVal"),
-  closeLbBtn: document.querySelector("#closeLbBtn"),
-  imageInput: document.querySelector("#imageInput"),
   jsonInput: document.querySelector("#jsonInput"),
   pdfExportRoot: document.querySelector("#pdfExportRoot"),
   template: document.querySelector("#documentTemplate")
 };
+
+// YPmd 통합 에디터 인스턴스
+const ypEditor = window.YPEditor.create({
+  showGroupSelect: true,
+  showDeleteButton: true,
+  saveButtonLabel: "수정 완료",
+  statusLabel: "Group List",
+  placeholder: "이곳을 클릭하여 내용을 자유롭게 입력하세요.",
+  onSave: (st) => {
+    const item = state.items.find(i => i.id === state.currentId);
+    if (!item) return false;
+    item.title = st.title || "제목 없음";
+    item.groupId = st.groupId || item.groupId;
+    item.description = st.html;
+    item.updatedAt = Date.now();
+    state.snapshot = { title: item.title, description: item.description, groupId: item.groupId };
+    save();
+    render();
+    return true;
+  },
+  onClose: () => {
+    if (state.snapshot) {
+      const item = state.items.find(i => i.id === state.currentId);
+      if (item) {
+        item.title = state.snapshot.title;
+        item.description = state.snapshot.description;
+        item.groupId = state.snapshot.groupId;
+      }
+    }
+    render();
+  },
+  onDelete: () => {
+    showConfirm("문서를 삭제할까요?", function(ok) {
+      if (!ok) return;
+      state.items = state.items.filter(i => i.id !== state.currentId);
+      ypEditor.close();
+      save();
+      render();
+    });
+  }
+});
 
 function uid() { return crypto.randomUUID ? crypto.randomUUID() : `id-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`; }
 function textOnly(html) { const d = document.createElement("div"); d.innerHTML = html||""; return (d.textContent || d.innerText || "").trim(); }
@@ -1337,8 +1113,8 @@ function deleteGroup(e, id) {
     return; 
   }
   // 삭제 진행 전 열려있는 모달이 있다면 닫기
-  if (els.modal && els.modal.open) {
-    els.modal.close();
+  if (ypEditor.isOpen()) {
+    ypEditor.close();
   }
   showConfirm("이 그룹을 삭제하면 포함된 모든 항목도 함께 삭제됩니다.\n정말 삭제하시겠습니까?", function(yes) {
     if (yes) {
@@ -1356,225 +1132,17 @@ els.toggleDoneBtn.onclick = () => {
 };
 
 function openModal(id) {
-  const item = state.items.find(i=>i.id===id); if(!item) return;
+  const item = state.items.find(i => i.id === id);
+  if (!item) return;
   state.currentId = id;
   state.snapshot = { title: item.title, description: item.description, groupId: item.groupId };
-  state.savedRange = null; 
-  
-  els.modalTitleInput.value = item.title;
-  els.modalGroupSelect.innerHTML = state.groups.map(g => `<option value="${g.id}">${g.name}</option>`).join("");
-  els.modalGroupSelect.value = item.groupId || 'default';
-  els.editorContent.innerHTML = item.description || "";
-  
-  document.execCommand('styleWithCSS', false, true);
-  
-  els.modal.showModal();
-  
-  setTimeout(() => els.modalTitleInput.focus(), 10);
-}
-
-function saveCurrentDocument() {
-  const item = state.items.find(i=>i.id===state.currentId); if(!item) return;
-  item.title = els.modalTitleInput.value.trim() || "제목 없음";
-  item.groupId = els.modalGroupSelect.value;
-  item.description = els.editorContent.innerHTML;
-  item.updatedAt = Date.now();
-  save(); render();
-}
-
-els.editSaveBtn.onclick = () => {
-  saveCurrentDocument();
-  els.modal.close();
-};
-
-els.closeModalBtn.onclick = () => {
-  if(state.snapshot) {
-    const item = state.items.find(i=>i.id===state.currentId);
-    item.title = state.snapshot.title; 
-    item.description = state.snapshot.description; 
-    item.groupId = state.snapshot.groupId;
-  }
-  els.modal.close();
-  render(); 
-};
-
-els.deleteCurrentBtn.onclick = () => {
-  // Electron에서 차단되는 native confirm() 대신 showConfirm() 사용
-  showConfirm("문서를 삭제할까요?", function(ok) {
-    if (!ok) return;
-    state.items = state.items.filter(i => i.id !== state.currentId);
-    els.modal.close();
-    save();
-    render();
+  ypEditor.open({
+    title: item.title || "",
+    groupId: item.groupId || (state.groups[0] && state.groups[0].id) || "default",
+    groups: state.groups,
+    html: item.description || ""
   });
-};
-
-document.addEventListener("selectionchange", () => {
-  if (!els.editorContent) return;
-  const sel = window.getSelection();
-  if (!sel.rangeCount) return;
-  const range = sel.getRangeAt(0);
-  if (els.editorContent.contains(range.commonAncestorContainer)) {
-    state.savedRange = range.cloneRange();
-  }
-});
-
-function closestWithinEditor(node, selector) {
-  let curr = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
-  while (curr && curr !== els.editorContent) {
-    if (curr.matches?.(selector)) return curr;
-    curr = curr.parentElement;
-  }
-  return null;
 }
-
-function moveCaretToStart(node) {
-  const range = document.createRange(); const sel = window.getSelection();
-  range.selectNodeContents(node); range.collapse(true);
-  sel.removeAllRanges(); sel.addRange(range);
-}
-
-function handleTaskEnter(e) {
-  const sel = window.getSelection(); if (!sel.rangeCount) return false;
-  const task = closestWithinEditor(sel.anchorNode, ".task-list-item"); if (!task) return false;
-  e.preventDefault();
-  const text = task.querySelector(".task-text");
-  if (!text || text.textContent.replace(/\u200B/g, "").trim() === "") {
-    const p = document.createElement("div"); p.innerHTML = "<br>";
-    task.after(p); task.remove(); moveCaretToStart(p); return true;
-  }
-  const nextTask = document.createElement("div"); nextTask.className = "task-list-item";
-  nextTask.innerHTML = '<input type="checkbox"><span class="task-text">&#8203;</span>';
-  task.after(nextTask); moveCaretToStart(nextTask.querySelector(".task-text"));
-  return true;
-}
-
-els.editorToolbar.addEventListener("mousedown", e => { 
-  if (e.target.closest("button") || e.target.closest(".color-swatch") || e.target.closest(".color-picker-wrap")) {
-    e.preventDefault(); 
-  }
-});
-
-document.querySelectorAll("[data-command]").forEach(b => {
-  b.onclick = e => { e.preventDefault(); document.execCommand(b.dataset.command, false, null); };
-});
-
-document.querySelector("#blockFormat").onchange = e => { 
-  if (state.savedRange) {
-    const sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(state.savedRange);
-  }
-  if(e.target.value) document.execCommand("formatBlock", false, e.target.value); 
-  e.target.value = ""; 
-};
-
-const colorMenuBtn = document.querySelector("#colorMenuBtn");
-const colorDropdown = document.querySelector("#colorDropdown");
-
-colorMenuBtn.onclick = (e) => {
-  e.preventDefault();
-  colorDropdown.classList.toggle("hidden");
-};
-
-document.querySelectorAll(".color-swatch").forEach(swatch => {
-  swatch.onclick = (e) => {
-    e.preventDefault();
-    const color = swatch.dataset.color;
-    document.execCommand("foreColor", false, color);
-    colorMenuBtn.style.color = color;
-    colorDropdown.classList.add("hidden");
-  };
-});
-
-document.querySelector("#colorInput").addEventListener("input", e => {
-  if (state.savedRange) {
-    const sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(state.savedRange);
-  }
-  document.execCommand("foreColor", false, e.target.value);
-  colorMenuBtn.style.color = e.target.value;
-});
-document.querySelector("#colorInput").addEventListener("change", e => {
-  colorDropdown.classList.add("hidden");
-});
-
-document.addEventListener("mousedown", e => {
-  if (!e.target.closest(".color-picker-wrap")) {
-    colorDropdown.classList.add("hidden");
-  }
-});
-
-document.querySelector("#taskBtn").onclick = e => { e.preventDefault(); document.execCommand("insertHTML", false, '<div class="task-list-item"><input type="checkbox"><span class="task-text">&#8203;</span></div>'); };
-document.querySelector("#linkBtn").onclick = e => { e.preventDefault(); showPrompt("URL:", "https://", function(u) { if(u) document.execCommand("createLink", false, u); }); };
-document.querySelector("#imageBtn").onclick = e => { e.preventDefault(); els.imageInput.click(); };
-els.exportCurrentPdfBtn.onclick = e => { e.preventDefault(); exportCurrentPdf(); };
-
-function handleFile(input, tag) {
-  const [f] = input.files; if(!f) return;
-  const r = new FileReader(); r.onload = () => document.execCommand("insertHTML", false, tag(r.result) + "<p><br></p>");
-  r.readAsDataURL(f); input.value = "";
-}
-els.imageInput.onchange = () => handleFile(els.imageInput, s => `<img src="${s}">`);
-
-els.editorContent.addEventListener("keydown", e => {
-  if (e.key === "Tab") { e.preventDefault(); document.execCommand("insertHTML", false, "&nbsp;&nbsp;&nbsp;&nbsp;"); }
-  if (e.key === "Enter") {
-    if (handleTaskEnter(e)) return;
-  }
-});
-
-els.editorContent.onclick = e => { if(e.target.tagName === "IMG") openLB(e.target.src); };
-
-function openLB(src) {
-  state.lb = { zoom: 1, x: 0, y: 0, active: false, startX: 0, startY: 0, lastDist: 0 };
-  els.lbImg.src = src;
-  updateLightbox();
-  els.lb.showModal();
-}
-
-function updateLightbox() {
-  els.lbZoomVal.textContent = `${Math.round(state.lb.zoom * 100)}%`;
-  els.lbImg.style.transform = `translate(${state.lb.x}px, ${state.lb.y}px) scale(${state.lb.zoom})`;
-}
-
-els.lbStage.onwheel = e => {
-  e.preventDefault();
-  const delta = e.deltaY > 0 ? 0.85 : 1.15;
-  state.lb.zoom = Math.min(10, Math.max(0.1, state.lb.zoom * delta));
-  updateLightbox();
-};
-
-const panStart = (ex, ey) => { state.lb.active = true; state.lb.startX = ex - state.lb.x; state.lb.startY = ey - state.lb.y; };
-const panMove = (ex, ey) => { if(!state.lb.active) return; state.lb.x = ex - state.lb.startX; state.lb.y = ey - state.lb.startY; updateLightbox(); };
-const panEnd = () => state.lb.active = false;
-
-els.lbStage.onmousedown = e => { e.preventDefault(); panStart(e.clientX, e.clientY); };
-window.addEventListener('mousemove', e => panMove(e.clientX, e.clientY));
-window.addEventListener('mouseup', panEnd);
-
-els.lbStage.ontouchstart = e => {
-  if(e.touches.length === 2) {
-    state.lb.lastDist = Math.hypot(e.touches[0].pageX - e.touches[1].pageX, e.touches[0].pageY - e.touches[1].pageY);
-  } else if(e.touches.length === 1) {
-    panStart(e.touches[0].clientX, e.touches[0].clientY);
-  }
-};
-els.lbStage.ontouchmove = e => {
-  e.preventDefault(); 
-  if(e.touches.length === 2) {
-    const d = Math.hypot(e.touches[0].pageX - e.touches[1].pageX, e.touches[0].pageY - e.touches[1].pageY);
-    const delta = d / state.lb.lastDist;
-    state.lb.zoom = Math.min(10, Math.max(0.1, state.lb.zoom * delta));
-    state.lb.lastDist = d; 
-    updateLightbox();
-  } else {
-    panMove(e.touches[0].clientX, e.touches[0].clientY);
-  }
-};
-els.lbStage.ontouchend = panEnd;
-els.closeLbBtn.onclick = () => els.lb.close();
 
 els.autoSaveToggle.onchange = e => {
   state.autoSave = e.target.checked;
@@ -1657,14 +1225,15 @@ async function download(filename, text, type = "application/json") {
 }
 
 function getOpenEditorDraft() {
-  if (!els.modal.open || !state.currentId) return null;
+  if (!ypEditor.isOpen() || !state.currentId) return null;
   const item = state.items.find(i => i.id === state.currentId);
   if (!item) return null;
+  const st = ypEditor.getState();
   return {
     ...item,
-    title: els.modalTitleInput.value.trim() || "제목 없음",
-    groupId: els.modalGroupSelect.value,
-    description: els.editorContent.innerHTML,
+    title: st.title || "제목 없음",
+    groupId: st.groupId || item.groupId,
+    description: st.html,
     updatedAt: Date.now()
   };
 }
@@ -1844,8 +1413,7 @@ els.jsonInput.onchange = async (e) => {
 window.onload = async () => {
   // 페이지 로드 시 혹시 열려있는 dialog가 있으면 강제 닫기
   // (glist↔list 페이지 전환 시 ::backdrop stale 상태 방지)
-  if (els.modal && els.modal.open) els.modal.close();
-  if (els.lb && els.lb.open) els.lb.close();
+  if (ypEditor.isOpen()) ypEditor.close();
 
   state.autoSave = localStorage.getItem(PREF_KEY) === "true";
   els.autoSaveToggle.checked = state.autoSave;
