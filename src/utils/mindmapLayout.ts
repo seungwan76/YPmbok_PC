@@ -42,6 +42,9 @@ export interface BoundingBox {
 export const HORIZONTAL_GAP = 76;
 export const SIBLING_VERTICAL_GAP = 10;
 export const BRANCH_VERTICAL_GAP = 18;
+export const QUICK_ACTION_POPUP_CLEARANCE = 38;
+export const OVERDUE_BADGE_TOP_CLEARANCE = 24;
+export const OVERDUE_RING_BOTTOM_CLEARANCE = 8;
 
 /**
  * Estimate visual text width accounting for wider Korean/CJK characters
@@ -273,13 +276,23 @@ function partitionBranchesBalanced<T extends { subtreeHeight: number }>(
 export function computeMindmapLayout(
   root: MindmapNode,
   mode: LayoutMode = 'tree',
-  measuredHeights?: Record<string, number>
+  measuredHeights?: Record<string, number>,
+  extraBottomSpaces?: Record<string, number>,
+  extraTopSpaces?: Record<string, number>
 ): {
   rootItem: PositionedNode;
   flatNodes: PositionedNode[];
   connections: ConnectionLine[];
   bounds: BoundingBox;
 } {
+  // Tracks nodes that need extra blank clearance above/below them (e.g. overdue/search badge pills
+  // above and selected quick-action popup or outer focus ring below) so node cards stay centered
+  // against their base band while adjacent sibling nodes shift cleanly out of the way.
+  const spaceMeta = new Map<
+    string,
+    { baseBand: number; topOverflow: number; bottomOverflow: number }
+  >();
+
   // Step 1: Build recursive measurement tree and compute exact subtree heights
   function buildMeasuredTree(
     node: MindmapNode,
@@ -303,15 +316,25 @@ export function computeMindmapLayout(
       domHeight > 0
         ? Math.max(minHeight, Math.ceil(domHeight))
         : estimated.height;
+    const extraTop = Math.max(0, extraTopSpaces?.[node.id] ?? 0);
+    const extraBottom = Math.max(0, extraBottomSpaces?.[node.id] ?? 0);
 
     if (node.collapsed || node.children.length === 0) {
+      const subtreeHeight = extraTop + height + extraBottom;
+      if (extraTop > 0 || extraBottom > 0) {
+        spaceMeta.set(node.id, {
+          baseBand: height,
+          topOverflow: extraTop,
+          bottomOverflow: extraBottom,
+        });
+      }
       return {
         node,
         x: 0,
         y: 0,
         width,
         height,
-        subtreeHeight: height,
+        subtreeHeight,
         color,
         isRoot,
         direction,
@@ -329,8 +352,16 @@ export function computeMindmapLayout(
       0
     );
 
-    // Subtree height must be at least as tall as the node itself plus a small buffer
-    const subtreeHeight = Math.max(height, totalChildrenHeight);
+    // Subtree height must be at least as tall as the node itself plus any top/bottom overlay overflow
+    const baseBand = Math.max(height, totalChildrenHeight);
+    const topOverflow =
+      extraTop > 0 ? Math.max(0, (height - baseBand) / 2 + extraTop) : 0;
+    const bottomOverflow =
+      extraBottom > 0 ? Math.max(0, (height - baseBand) / 2 + extraBottom) : 0;
+    const subtreeHeight = topOverflow + baseBand + bottomOverflow;
+    if (topOverflow > 0 || bottomOverflow > 0) {
+      spaceMeta.set(node.id, { baseBand, topOverflow, bottomOverflow });
+    }
 
     return {
       node,
@@ -435,8 +466,11 @@ export function computeMindmapLayout(
     parentConnectorX: number,
     parentConnectorY: number
   ) {
-    // Vertically center the node inside its allocated subtree band
-    item.y = bandStartY + (item.subtreeHeight - item.height) / 2;
+    // Vertically center the node inside its base band (excluding reserved badge/popup clearance)
+    const meta = spaceMeta.get(item.node.id);
+    const topOffset = meta ? meta.topOverflow : 0;
+    const contentBand = meta ? meta.baseBand : item.subtreeHeight;
+    item.y = bandStartY + topOffset + (contentBand - item.height) / 2;
     item.parentX = parentConnectorX;
     item.parentY = parentConnectorY;
 
@@ -460,8 +494,8 @@ export function computeMindmapLayout(
       0
     );
 
-    // Center the children block vertically within this item's subtree band
-    let currentChildY = bandStartY + (item.subtreeHeight - childrenSpan) / 2;
+    // Center the children block vertically within this item's base band
+    let currentChildY = bandStartY + topOffset + (contentBand - childrenSpan) / 2;
 
     const outX = item.direction === 'right' ? item.x + item.width : item.x;
     const outY = item.y + item.height / 2;

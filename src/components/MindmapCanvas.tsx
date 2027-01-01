@@ -18,6 +18,9 @@ import {
   LayoutMode,
   PositionedNode,
   ConnectionLine,
+  QUICK_ACTION_POPUP_CLEARANCE,
+  OVERDUE_BADGE_TOP_CLEARANCE,
+  OVERDUE_RING_BOTTOM_CLEARANCE,
 } from '../utils/mindmapLayout.ts';
 import {
   ChevronDown,
@@ -387,7 +390,10 @@ const MemoizedNodeCard = React.memo<MindmapNodeCardProps>(
 
         {/* Active Search Match & Overdue Schedule Focus Indicator Pills */}
         {(isFocusedSearchMatch || isOverdue) && (
-          <div className="absolute -top-5 left-2 flex items-center gap-1 pointer-events-none">
+          <div
+            style={{ bottom: 'calc(100% + 8px)' }}
+            className="absolute left-2 flex items-center gap-1 pointer-events-none"
+          >
             {isFocusedSearchMatch && (
               <span className="px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 font-extrabold text-[9px] shadow-sm tracking-tight whitespace-nowrap">
                 검색 포커스
@@ -627,11 +633,12 @@ const MemoizedNodeCard = React.memo<MindmapNodeCardProps>(
           )}
         </div>
 
-        {/* Quick Action Ribbon — only mounted in DOM when node is selected or hovered */}
-        {(isSelected || isHovered) && !isEditing && !isDragging && (
+        {/* Quick Action Ribbon — mounted for the selected node with reserved layout clearance below */}
+        {isSelected && !isEditing && !isDragging && (
           <div
             data-testid="node-quick-actions"
-            className="absolute -bottom-8 left-1/2 -translate-x-1/2 flex items-center space-x-1 bg-slate-900/95 text-white px-2.5 py-1 rounded-md shadow-lg border border-slate-700/80 text-[10.5px] z-50 pointer-events-auto backdrop-blur-xs transition-opacity whitespace-nowrap"
+            style={{ top: 'calc(100% + 6px)' }}
+            className="absolute left-1/2 -translate-x-1/2 flex items-center space-x-1 bg-slate-900/95 text-white px-2.5 py-1 rounded-md shadow-lg border border-slate-700/80 text-[10.5px] z-50 pointer-events-auto backdrop-blur-xs transition-opacity whitespace-nowrap"
             onPointerDown={(e) => e.stopPropagation()}
             onMouseDown={(e) => e.stopPropagation()}
             onTouchStart={(e) => e.stopPropagation()}
@@ -738,6 +745,7 @@ export const MindmapCanvas: React.FC<MindmapCanvasProps> = ({
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 60, y: 40 });
   const [isPanning, setIsPanning] = useState(false);
   const panStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const bgClickStartRef = useRef<{ x: number; y: number } | null>(null);
   const livePanRef = useRef<{ x: number; y: number }>({ x: 60, y: 40 });
   const panRafRef = useRef<number | null>(null);
   const [showLayoutToast, setShowLayoutToast] = useState(false);
@@ -949,10 +957,55 @@ export const MindmapCanvas: React.FC<MindmapCanvasProps> = ({
     }
   }, [editingNodeId]);
 
+  // Reserve extra vertical clearance above nodes with top pills ("일정 초과" / "검색 포커스")
+  // and below nodes with either the selected quick-action popup or outer focus ring so
+  // adjacent sibling nodes never cover or collide with badges or popups.
+  const extraTopSpaces = useMemo<Record<string, number> | undefined>(() => {
+    const spaces: Record<string, number> = {};
+    let hasAny = false;
+    overdueLeafNodeIds.forEach((id) => {
+      spaces[id] = OVERDUE_BADGE_TOP_CLEARANCE;
+      hasAny = true;
+    });
+    if (searchQuery.trim().length > 0 && activeMatchNodeId) {
+      spaces[activeMatchNodeId] = OVERDUE_BADGE_TOP_CLEARANCE;
+      hasAny = true;
+    }
+    return hasAny ? spaces : undefined;
+  }, [overdueLeafNodeIds, searchQuery, activeMatchNodeId]);
+
+  const extraBottomSpaces = useMemo<Record<string, number> | undefined>(() => {
+    const spaces: Record<string, number> = {};
+    let hasAny = false;
+    overdueLeafNodeIds.forEach((id) => {
+      spaces[id] = OVERDUE_RING_BOTTOM_CLEARANCE;
+      hasAny = true;
+    });
+    if (
+      selectedNodeId &&
+      editingNodeId !== selectedNodeId &&
+      draggedNodeId !== selectedNodeId
+    ) {
+      spaces[selectedNodeId] = Math.max(
+        spaces[selectedNodeId] ?? 0,
+        QUICK_ACTION_POPUP_CLEARANCE
+      );
+      hasAny = true;
+    }
+    return hasAny ? spaces : undefined;
+  }, [overdueLeafNodeIds, selectedNodeId, editingNodeId, draggedNodeId]);
+
   // Compute non-overlapping, balanced layout via dedicated layout engine
   const { rootItem, flatNodes, connections, bounds } = useMemo(
-    () => computeMindmapLayout(root, layoutStyle, measuredHeights),
-    [root, layoutStyle, measuredHeights]
+    () =>
+      computeMindmapLayout(
+        root,
+        layoutStyle,
+        measuredHeights,
+        extraBottomSpaces,
+        extraTopSpaces
+      ),
+    [root, layoutStyle, measuredHeights, extraBottomSpaces, extraTopSpaces]
   );
 
   // Sync actual rendered DOM text heights so multi-line nodes never overflow their box
@@ -1144,13 +1197,15 @@ export const MindmapCanvas: React.FC<MindmapCanvasProps> = ({
     }
 
     if (
-      e.target === containerRef.current ||
-      (e.target as HTMLElement).classList.contains('canvas-bg')
+      e.button === 0 &&
+      (e.target === containerRef.current ||
+        (e.target as HTMLElement).classList.contains('canvas-bg'))
     ) {
       setIsPanning(true);
       const startOffset = { x: e.clientX - pan.x, y: e.clientY - pan.y };
       panStartRef.current = startOffset;
       livePanRef.current = pan;
+      bgClickStartRef.current = { x: e.clientX, y: e.clientY };
     }
   };
 
@@ -1175,7 +1230,10 @@ export const MindmapCanvas: React.FC<MindmapCanvasProps> = ({
     }
   };
 
-  const handleMouseUp = () => {
+  const handleMouseUp = (e: React.MouseEvent) => {
+    const clickStart = bgClickStartRef.current;
+    bgClickStartRef.current = null;
+
     if (isPanning) {
       if (panRafRef.current !== null) {
         cancelAnimationFrame(panRafRef.current);
@@ -1183,6 +1241,14 @@ export const MindmapCanvas: React.FC<MindmapCanvasProps> = ({
       }
       setPan(livePanRef.current);
       setIsPanning(false);
+    }
+
+    // Deselect active node (hiding its quick-action popup) when clicking empty canvas space
+    if (clickStart && e.button === 0) {
+      const moved = Math.hypot(e.clientX - clickStart.x, e.clientY - clickStart.y);
+      if (moved < 5) {
+        onSelectNode(null);
+      }
     }
   };
 

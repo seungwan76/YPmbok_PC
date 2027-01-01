@@ -252,7 +252,7 @@
   <!-- Header -->
   <header class="app-header">
     <div style="display: flex; align-items: center; gap: 0.75rem;">
-      <div onclick="handleSaveDefaultFlow()" title="기본 흐름으로 저장" class="logo-box" id="logo-icon-wrapper"></div>
+      <button onclick="handleSaveDefaultFlow()" title="서버에 저장" id="logo-icon-wrapper" class="hover:scale-110 active:scale-95 transition-all text-stone-800 outline-none" style="display:flex;align-items:center;justify-content:center;cursor:pointer; background: transparent; border: none; padding: 0;"><svg class="w-8 h-8" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="8" width="12" height="12" rx="2" /><rect x="30" y="8" width="12" height="12" rx="2" /><circle cx="12" cy="34" r="6" /><rect x="30" y="28" width="12" height="12" rx="2" /><line x1="18" y1="14" x2="30" y2="14" /><line x1="12" y1="20" x2="12" y2="28" /><line x1="18" y1="34" x2="26" y2="34" /><polyline points="22,30 26,34 22,38" /></svg></button>
       <div>
         <h1 style="font-size: 1.25rem; font-weight: 700; line-height: 1; margin-bottom: 0.25rem;">Weekly Flow2</h1>
         <p style="font-size: 11px; font-weight: 500; color: var(--gray-400); text-transform: uppercase; letter-spacing: 0.05em;">Team Task Board</p>
@@ -314,10 +314,26 @@
     const generateId = () => Math.random().toString(36).substr(2, 9);
     const formatDate = (date) => `${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')}`;
     const getFormattedDateString = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    const dateMsCache = new Map();
     const toDateObj = (dateStr) => {
       if (!dateStr) return null;
       const [y, m, d] = dateStr.split('-');
       return new Date(y, m - 1, d, 12, 0, 0); 
+    };
+    const toDateIso = (dateStr) => {
+      if (!dateStr) return '';
+      const m = String(dateStr).match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+      if (!m) return '';
+      return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+    };
+    const toDateStartMs = (dateStr) => {
+      if (!dateStr) return NaN;
+      let ms = dateMsCache.get(dateStr);
+      if (ms !== undefined) return ms;
+      const d = toDateObj(dateStr);
+      ms = d && !isNaN(d.getTime()) ? d.getTime() : NaN;
+      dateMsCache.set(dateStr, ms);
+      return ms;
     };
 
     const adjustToBusinessDay = (date, isEndDate = false) => {
@@ -328,71 +344,246 @@
       return d;
     };
 
-    const getWeekBoundaryDates = (weekName) => {
-      const match = weekName.match(/\((\d{2})\.(\d{2})\s*~\s*(\d{2})\.(\d{2})\)/);
-      if (!match) return null;
-      const today = new Date();
-      const currentYear = today.getFullYear();
-      let startMonth = parseInt(match[1]) - 1, startDay = parseInt(match[2]);
-      let endMonth = parseInt(match[3]) - 1, endDay = parseInt(match[4]);
-      let startYear = currentYear, endYear = currentYear;
+    let scheduleCache = null;
+    const invalidateScheduleCache = () => {
+      scheduleCache = null;
+      dateMsCache.clear();
+    };
 
-      if (appData && appData.weeks && appData.weeks.length > 0) {
-        const firstMatch = appData.weeks[0].name.match(/\((\d{2})\.(\d{2})\s*~\s*(\d{2})\.(\d{2})\)/);
-        if (firstMatch) {
-          const firstMonth = parseInt(firstMatch[1]) - 1;
-          let trackedYear = currentYear;
-          if (today.getMonth() < 6 && firstMonth >= 10) trackedYear = currentYear - 1;
-          
-          let prevMonth = firstMonth;
-          let found = false;
-          for (let i = 0; i < appData.weeks.length; i++) {
-            const wName = appData.weeks[i].name;
-            const wMatch = wName.match(/\((\d{2})\.(\d{2})\s*~\s*(\d{2})\.(\d{2})\)/);
-            if (wMatch) {
-              const sm = parseInt(wMatch[1]) - 1;
-              if (sm < prevMonth && (prevMonth - sm) > 3) trackedYear++;
-              else if (sm > prevMonth && (sm - prevMonth) > 8) trackedYear--;
-              
-              if (wName === weekName) {
-                startYear = trackedYear;
-                endYear = trackedYear;
-                if (endMonth < startMonth) endYear = startYear + 1;
-                found = true;
-                break;
-              }
-              prevMonth = sm;
-            }
+    const getScheduleCacheFor = (data) => {
+      if (data === appData && scheduleCache) return scheduleCache;
+      const weeks = (data && Array.isArray(data.weeks)) ? data.weeks : [];
+      const offsets = new Array(weeks.length).fill(0);
+      const parsed = new Array(weeks.length).fill(null);
+      const weekIndexById = new Map();
+      let prevMonth = null;
+      let offset = 0;
+
+      for (let i = 0; i < weeks.length; i++) {
+        const w = weeks[i];
+        weekIndexById.set(w.id, i);
+        const wMatch = String(w.name || '').match(/\((\d{2})\.(\d{2})\s*~\s*(\d{2})\.(\d{2})\)/);
+        if (wMatch) {
+          const sm = parseInt(wMatch[1], 10) - 1;
+          const sd = parseInt(wMatch[2], 10);
+          const em = parseInt(wMatch[3], 10) - 1;
+          const ed = parseInt(wMatch[4], 10);
+          if (prevMonth !== null) {
+            if (sm < prevMonth && (prevMonth - sm) > 3) offset++;
+            else if (sm > prevMonth && (sm - prevMonth) > 8) offset--;
           }
-          if (found) {
-            return { start: new Date(startYear, startMonth, startDay, 0, 0, 0), end: new Date(endYear, endMonth, endDay, 23, 59, 59) };
-          }
+          prevMonth = sm;
+          parsed[i] = { sm, sd, em, ed };
+        }
+        offsets[i] = offset;
+      }
+
+      const today = new Date();
+      const todayIso = getLocalTodayIso();
+      const currentYear = today.getFullYear();
+      let baseYear = currentYear;
+
+      if (weeks.length > 0 && data && Array.isArray(data.tasks)) {
+        const votes = new Map();
+        for (let i = 0; i < data.tasks.length; i++) {
+          const t = data.tasks[i];
+          if (!t || !t.startDate || !weekIndexById.has(t.weekId)) continue;
+          const wIdx = weekIndexById.get(t.weekId);
+          if (!parsed[wIdx]) continue;
+          const sMatch = String(t.startDate).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+          if (!sMatch) continue;
+          const candidateBase = parseInt(sMatch[1], 10) - (offsets[wIdx] || 0);
+          votes.set(candidateBase, (votes.get(candidateBase) || 0) + 1);
+        }
+        if (votes.size > 0) {
+          let bestCount = -1;
+          votes.forEach((count, year) => {
+            if (count > bestCount) { bestCount = count; baseYear = year; }
+          });
+        } else if (parsed[0]) {
+          if (today.getMonth() < 6 && parsed[0].sm >= 10) baseYear = currentYear - 1;
         }
       }
 
+      const boundsById = new Map();
+      const boundsByName = new Map();
+      const weeksMeta = [];
+      const todayMs = today.getTime();
+
+      for (let i = 0; i < weeks.length; i++) {
+        const w = weeks[i];
+        const p = parsed[i];
+        if (!p) continue;
+        const startYear = baseYear + (offsets[i] || 0);
+        const endYear = p.em < p.sm ? startYear + 1 : startYear;
+        const start = new Date(startYear, p.sm, p.sd, 0, 0, 0);
+        const end = new Date(endYear, p.em, p.ed, 23, 59, 59);
+        const effStartMs = start.getTime() - 2 * 86400000;
+        const meta = {
+          id: w.id,
+          name: w.name,
+          start,
+          end,
+          startMs: start.getTime(),
+          endMs: end.getTime(),
+          startIso: getFormattedDateString(start),
+          endIso: getFormattedDateString(end),
+          isCurrent: todayMs >= effStartMs && todayMs <= end.getTime()
+        };
+        boundsById.set(w.id, meta);
+        if (!boundsByName.has(w.name)) boundsByName.set(w.name, meta);
+        weeksMeta.push(meta);
+      }
+
+      const result = { offsets, baseYear, weekIndexById, boundsById, boundsByName, weeksMeta, todayIso };
+      if (data === appData) scheduleCache = result;
+      return result;
+    };
+
+    const getScheduleCache = () => getScheduleCacheFor(appData);
+
+    const getWeekBoundaryDates = (weekName, weekId = null) => {
+      if (appData && Array.isArray(appData.weeks) && appData.weeks.length > 0) {
+        const cache = getScheduleCache();
+        if (weekId !== null && weekId !== undefined && cache.boundsById.has(weekId)) {
+          return cache.boundsById.get(weekId);
+        }
+        if (cache.boundsByName.has(weekName)) {
+          return cache.boundsByName.get(weekName);
+        }
+      }
+      const match = String(weekName || '').match(/\((\d{2})\.(\d{2})\s*~\s*(\d{2})\.(\d{2})\)/);
+      if (!match) return null;
+      const startMonth = parseInt(match[1], 10) - 1, startDay = parseInt(match[2], 10);
+      const endMonth = parseInt(match[3], 10) - 1, endDay = parseInt(match[4], 10);
+      const today = new Date();
+      const currentYear = today.getFullYear();
+      let startYear = currentYear, endYear = currentYear;
       if (endMonth < startMonth) {
         endYear = startYear + 1;
         if (today.getMonth() < 6 && startMonth >= 10) { startYear = currentYear - 1; endYear = currentYear; }
       }
-      return { start: new Date(startYear, startMonth, startDay, 0, 0, 0), end: new Date(endYear, endMonth, endDay, 23, 59, 59) };
+      const start = new Date(startYear, startMonth, startDay, 0, 0, 0);
+      const end = new Date(endYear, endMonth, endDay, 23, 59, 59);
+      return { start, end, startMs: start.getTime(), endMs: end.getTime(), startIso: getFormattedDateString(start), endIso: getFormattedDateString(end) };
     };
 
-    const checkIsCurrentWeek = (weekName) => {
-      const bounds = getWeekBoundaryDates(weekName);
+    const checkIsCurrentWeek = (weekName, weekId = null) => {
+      const bounds = getWeekBoundaryDates(weekName, weekId);
       if (!bounds) return false;
+      if (bounds.isCurrent !== undefined) return bounds.isCurrent;
       const today = new Date();
-      
-      const effectiveStart = new Date(bounds.start);
-      effectiveStart.setDate(effectiveStart.getDate() - 2);
+      const effectiveStart = bounds.startMs !== undefined ? bounds.startMs - 2 * 86400000 : new Date(bounds.start.getTime() - 2 * 86400000).getTime();
+      return today.getTime() >= effectiveStart && today.getTime() <= (bounds.endMs !== undefined ? bounds.endMs : bounds.end.getTime());
+    };
 
-      return today >= effectiveStart && today <= bounds.end;
+    const normalizeTaskDatesToWeeks = () => {
+      if (!appData || !Array.isArray(appData.weeks) || !Array.isArray(appData.tasks)) return false;
+      invalidateScheduleCache();
+      const cache = getScheduleCache();
+      let changed = false;
+      for (let i = 0; i < appData.tasks.length; i++) {
+        const t = appData.tasks[i];
+        if (!t || !t.weekId || !cache.boundsById.has(t.weekId)) continue;
+        const wB = cache.boundsById.get(t.weekId);
+        const sObj = toDateObj(t.startDate);
+        if (!sObj) continue;
+        const diffDays = (wB.startMs - sObj.getTime()) / 86400000;
+        // Detect stale wrong-year stamps (e.g. 2026-04-06 stored for a 2027-04-05 week)
+        if (Math.abs(diffDays) > 200) {
+          const eObj = toDateObj(t.endDate);
+          const durationMs = eObj ? Math.max(0, eObj.getTime() - sObj.getTime()) : 0;
+          const fixedStart = adjustToBusinessDay(wB.start, false);
+          let fixedEnd;
+          if (durationMs <= 6 * 86400000) {
+            fixedEnd = adjustToBusinessDay(wB.end, true);
+          } else {
+            fixedEnd = adjustToBusinessDay(new Date(fixedStart.getTime() + durationMs), true);
+          }
+          if (fixedEnd < fixedStart) fixedEnd = new Date(fixedStart);
+          t.startDate = getFormattedDateString(fixedStart);
+          t.endDate = getFormattedDateString(fixedEnd);
+          changed = true;
+        }
+      }
+      if (changed) invalidateScheduleCache();
+      return changed;
+    };
+
+    const getOccupiedWeekIdSet = (data, cache = null) => {
+      const occupied = new Set();
+      if (!data || !Array.isArray(data.weeks) || !Array.isArray(data.tasks) || data.weeks.length === 0) return occupied;
+      const memberIds = new Set((data.members || []).map(m => m.id));
+      const schedCache = (data === appData && cache) ? cache : getScheduleCacheFor(data);
+      for (let i = 0; i < data.tasks.length; i++) {
+        const t = data.tasks[i];
+        if (!t || !memberIds.has(t.memberId)) continue;
+        if (t.weekId && schedCache.boundsById.has(t.weekId)) occupied.add(t.weekId);
+        const tSMs = toDateStartMs(t.startDate);
+        const tEMs = toDateStartMs(t.endDate);
+        if (!isNaN(tSMs) && !isNaN(tEMs)) {
+          const meta = schedCache.weeksMeta;
+          for (let j = 0; j < meta.length; j++) {
+            const wB = meta[j];
+            if (tSMs <= wB.endMs && tEMs >= wB.startMs) occupied.add(wB.id);
+          }
+        }
+      }
+      return occupied;
+    };
+
+    const getPrunedFlowData = (data = appData, preserveWeekIds = null) => {
+      if (!data || !Array.isArray(data.weeks) || data.weeks.length === 0) return data;
+      const occupied = getOccupiedWeekIdSet(data);
+      const hasKeep = (wId) => occupied.has(wId) || Boolean(preserveWeekIds && preserveWeekIds.has(wId));
+      let firstIdx = -1;
+      let lastIdx = -1;
+      for (let i = 0; i < data.weeks.length; i++) {
+        if (hasKeep(data.weeks[i].id)) {
+          if (firstIdx === -1) firstIdx = i;
+          lastIdx = i;
+        }
+      }
+      const prunedWeeks = firstIdx === -1 ? [] : data.weeks.slice(firstIdx, lastIdx + 1);
+      if (prunedWeeks.length === data.weeks.length) return data;
+      return {
+        ...data,
+        weeks: prunedWeeks
+      };
+    };
+
+    const pruneEmptyBoundaryWeeks = (useSessionKeep = true) => {
+      if (!appData || !Array.isArray(appData.weeks) || appData.weeks.length === 0) return false;
+      const preserve = useSessionKeep ? sessionAddedWeekIds : null;
+      const pruned = getPrunedFlowData(appData, preserve);
+      if (pruned !== appData) {
+        appData.weeks = pruned.weeks;
+        invalidateScheduleCache();
+        return true;
+      }
+      return false;
+    };
+
+    const adjustTextareasIn = (roots) => {
+      const textareas = [];
+      if (!roots) return;
+      const list = Array.isArray(roots) ? roots : [roots];
+      for (let i = 0; i < list.length; i++) {
+        const root = list[i];
+        if (!root) continue;
+        const els = root.querySelectorAll('textarea');
+        for (let j = 0; j < els.length; j++) textareas.push(els[j]);
+      }
+      if (textareas.length === 0) return;
+      // Two-pass batch (write -> read -> write) avoids per-element layout thrashing
+      for (let i = 0; i < textareas.length; i++) textareas[i].style.height = 'auto';
+      const heights = new Array(textareas.length);
+      for (let i = 0; i < textareas.length; i++) heights[i] = textareas[i].scrollHeight;
+      for (let i = 0; i < textareas.length; i++) textareas[i].style.height = heights[i] + 'px';
     };
 
     const adjustAllTextareas = () => {
-      document.querySelectorAll('textarea').forEach(el => {
-        el.style.height = 'auto'; 
-        el.style.height = el.scrollHeight + 'px';
-      });
+      adjustTextareasIn(document);
     };
 
     // --- State Management ---
@@ -402,6 +593,7 @@
     let pointerEvtRefs = { move: null, up: null };
     let preventCellClick = false;
     let selectedTaskIds = new Set();
+    let sessionAddedWeekIds = new Set();
 
     let draggedMemberIndex = null;
     window.handleMemberDragStart = (e, index) => {
@@ -595,8 +787,21 @@
       }, 10);
     };
 
+    const blurEditingElement = () => {
+      const active = document.activeElement;
+      if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT' || active.isContentEditable)) {
+        active.blur();
+      }
+    };
+
+    window.handleCardClick = (e, taskId) => {
+      if (e.target.closest('button') || e.target.closest('textarea') || e.target.closest('input') || e.target.closest('.drag-handle')) return;
+      selectTask(e, taskId);
+    };
+
     window.selectTask = (e, taskId) => {
       if (e) { e.preventDefault(); e.stopPropagation(); }
+      blurEditingElement();
       
       const elements = document.querySelectorAll(`.task-element-${taskId}, .task-extending-${taskId}, .task-tail-${taskId}`);
       const card = document.querySelector(`.task-card-target-${taskId}`);
@@ -624,11 +829,19 @@
         return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     };
 
-    const isTaskOverdue = (task, todayIso = getLocalTodayIso()) => {
+    const isTaskOverdue = (task, todayIso = getLocalTodayIso(), cache = null) => {
         if (!task || task.completed || !task.endDate) return false;
-        const d = toDateObj(task.endDate);
-        if (!d) return false;
-        return getFormattedDateString(d) < todayIso;
+        const endIso = toDateIso(task.endDate);
+        if (!endIso) return false;
+        // Never flag future / unstarted tasks as overdue
+        const startIso = toDateIso(task.startDate);
+        if (startIso && startIso > todayIso) return false;
+        const schedCache = cache || getScheduleCache();
+        if (task.weekId && schedCache.boundsById.has(task.weekId)) {
+            const wB = schedCache.boundsById.get(task.weekId);
+            if (wB.startIso > todayIso) return false;
+        }
+        return endIso < todayIso;
     };
 
     const saveToLocal = (markDirty = true) => {
@@ -641,47 +854,82 @@
     };
 
     const getAffectedWeekIds = (task) => {
-      if(!task) return [];
-      const tS = toDateObj(task.startDate); const tE = toDateObj(task.endDate);
-      if(!tS || !tE) return [task.weekId]; 
-      return appData.weeks.filter(w => {
-          const wB = getWeekBoundaryDates(w.name);
-          return wB && tS <= wB.end && tE >= wB.start;
-      }).map(w => w.id);
+      if (!task) return [];
+      const cache = getScheduleCache();
+      const ids = new Set();
+      if (task.weekId && cache.boundsById.has(task.weekId)) ids.add(task.weekId);
+      else if (task.weekId && appData.weeks.some(w => w.id === task.weekId)) ids.add(task.weekId);
+      const tSMs = toDateStartMs(task.startDate);
+      const tEMs = toDateStartMs(task.endDate);
+      if (!isNaN(tSMs) && !isNaN(tEMs)) {
+        const meta = cache.weeksMeta;
+        for (let i = 0; i < meta.length; i++) {
+          const wB = meta[i];
+          if (tSMs <= wB.endMs && tEMs >= wB.startMs) ids.add(wB.id);
+        }
+      }
+      return Array.from(ids);
     };
 
-    const generateCellHTML = (member, week, wBounds) => {
-      const tasks = appData.tasks.filter(t => t.memberId === member.id && t.weekId === week.id).sort((a, b) => a.order - b.order);
-      const contTasks = appData.tasks.filter(t => {
-          if (t.memberId !== member.id || t.weekId === week.id || !t.startDate || !t.endDate || !wBounds) return false;
-          const tS = toDateObj(t.startDate), tE = toDateObj(t.endDate);
-          return tS < wBounds.start && tE >= wBounds.start;
-      }).sort((a, b) => a.order - b.order);
+    const buildTasksByMemberMap = () => {
+      const byMember = new Map();
+      if (!appData || !Array.isArray(appData.tasks)) return byMember;
+      for (let i = 0; i < appData.tasks.length; i++) {
+        const t = appData.tasks[i];
+        let arr = byMember.get(t.memberId);
+        if (!arr) { arr = []; byMember.set(t.memberId, arr); }
+        arr.push(t);
+      }
+      return byMember;
+    };
+
+    const generateCellHTML = (member, week, wBounds, memberTasks = null, todayIso = null, schedCache = null) => {
+      const sourceTasks = memberTasks !== null ? memberTasks : appData.tasks.filter(t => t.memberId === member.id);
+      const tasks = [];
+      const contTasks = [];
+      const wStartMs = wBounds ? wBounds.startMs : NaN;
+      const wEndMs = wBounds ? wBounds.endMs : NaN;
+
+      for (let i = 0; i < sourceTasks.length; i++) {
+        const t = sourceTasks[i];
+        if (t.weekId === week.id) {
+          tasks.push(t);
+        } else if (wBounds && t.startDate && t.endDate) {
+          const tSMs = toDateStartMs(t.startDate);
+          const tEMs = toDateStartMs(t.endDate);
+          if (tSMs < wStartMs && tEMs >= wStartMs) contTasks.push(t);
+        }
+      }
+      if (tasks.length > 1) tasks.sort((a, b) => a.order - b.order);
+      if (contTasks.length > 1) contTasks.sort((a, b) => a.order - b.order);
 
       let cellHTML = `<div class="cell-wrapper">`;
+      const effectiveToday = todayIso || getLocalTodayIso();
+      const cache = schedCache || getScheduleCache();
 
-      const todayIso = getLocalTodayIso();
       if (contTasks.length > 0) {
           cellHTML += `<div style="flex-grow: 1; position: relative; width: 100%; min-height: 20px;">`;
-          contTasks.forEach(task => {
+          for (let i = 0; i < contTasks.length; i++) {
+              const task = contTasks[i];
               const isSelected = selectedTaskIds.has(task.id);
-              const isOverdue = isTaskOverdue(task, todayIso);
-              const endsHere = task.endDate && wBounds ? toDateObj(task.endDate) <= wBounds.end : true;
+              const isOverdue = isTaskOverdue(task, effectiveToday, cache);
+              const endsHere = task.endDate && wBounds ? toDateStartMs(task.endDate) <= wEndMs : true;
               cellHTML += `
                 <div class="task-extending task-extending-${task.id} ${isSelected ? 'selected' : ''}" style="position: absolute; top: 0; bottom: 0; left: 0; right: 0; z-index: auto; pointer-events: none;">
                   <div class="task-line-container transition-all duration-300" style="top: 0; bottom: 0; pointer-events: none;">
                       <div class="task-line ${task.completed ? 'completed' : isOverdue ? 'overdue' : 'active'}" style="top: 0; bottom: ${endsHere ? '7px' : '0'}; pointer-events: auto; cursor: pointer;" onclick="selectTask(event, '${task.id}')"></div>
                   </div>
                 </div>`;
-          });
+          }
           cellHTML += `</div>`;
       }
 
-      tasks.forEach(task => {
-        const endsHere = task.endDate && wBounds ? toDateObj(task.endDate) <= wBounds.end : true;
+      for (let i = 0; i < tasks.length; i++) {
+        const task = tasks[i];
+        const endsHere = task.endDate && wBounds ? toDateStartMs(task.endDate) <= wEndMs : true;
         const is1WeekTask = task.weekId === week.id && endsHere;
         const isSelected = selectedTaskIds.has(task.id);
-        const isOverdue = isTaskOverdue(task, todayIso);
+        const isOverdue = isTaskOverdue(task, effectiveToday, cache);
         const lineStateClass = task.completed ? 'completed' : isOverdue ? 'overdue' : 'active';
         const arrowStateClass = task.completed ? 'completed' : isOverdue ? 'overdue' : '';
 
@@ -703,26 +951,26 @@
 
             <div class="task-card-wrapper">
               ${isOverdue ? `<span class="overdue-focus-badge" data-testid="overdue-focus-badge">일정 초과</span>` : ''}
-              <div class="task-card task-card-target-${task.id} ${task.completed ? 'completed' : ''} ${isOverdue ? 'overdue' : ''} ${isSelected ? 'selected-card' : ''}" ${isOverdue ? 'data-overdue="true"' : ''} oncontextmenu="handleContextMenu(event, '${task.id}')">
+              <div class="task-card task-card-target-${task.id} ${task.completed ? 'completed' : ''} ${isOverdue ? 'overdue' : ''} ${isSelected ? 'selected-card' : ''}" ${isOverdue ? 'data-overdue="true"' : ''} onclick="handleCardClick(event, '${task.id}')" oncontextmenu="handleContextMenu(event, '${task.id}')">
                 <div onpointerdown="startDrag(event, '${task.id}')" class="drag-handle ${task.completed ? 'completed' : ''}">${getIcon('grip')}</div>
-                <button onclick="deleteTask('${task.id}')" class="task-delete">${getIcon('x', 'width: 14px; height: 14px;')}</button>
+                <button type="button" onclick="event.stopPropagation(); deleteTask('${task.id}')" class="task-delete">${getIcon('x', 'width: 14px; height: 14px;')}</button>
                 <div class="task-content">
-                  <button onclick="toggleCompletion('${task.id}')" class="task-check ${task.completed ? 'completed' : ''}">${task.completed ? getIcon('check', 'color: var(--emerald-500); width: 16px; height: 16px;') : getIcon('circle', 'color: var(--gray-300); width: 16px; height: 16px;')}</button>
+                  <button type="button" onclick="event.stopPropagation(); toggleCompletion('${task.id}')" class="task-check ${task.completed ? 'completed' : ''}">${task.completed ? getIcon('check', 'color: var(--emerald-500); width: 16px; height: 16px;') : getIcon('circle', 'color: var(--gray-300); width: 16px; height: 16px;')}</button>
                   <textarea oninput="handleInputUpdate(this, 'task', '${task.id}', 'title')" placeholder="업무 입력" rows="1" class="task-title ${task.completed ? 'completed' : ''}">${escapeHtml(task.title)}</textarea>
                 </div>
               </div>
             </div>
           </div>`;
-      });
+      }
 
-      const allCellTasks = [...contTasks, ...tasks];
-      if (allCellTasks.length > 0) {
+      const allCount = contTasks.length + tasks.length;
+      if (allCount > 0) {
           cellHTML += `<div style="flex-grow: 1; position: relative; width: 100%; pointer-events: none; min-height: 20px; z-index: auto;">`;
-          allCellTasks.forEach(t => {
-              const endsHere = t.endDate && wBounds ? toDateObj(t.endDate) <= wBounds.end : true;
-              const isSelected = selectedTaskIds.has(t.id);
-              const isOverdue = isTaskOverdue(t, todayIso);
+          const renderTail = (t) => {
+              const endsHere = t.endDate && wBounds ? toDateStartMs(t.endDate) <= wEndMs : true;
               if (t.weekId === week.id && endsHere) return;
+              const isSelected = selectedTaskIds.has(t.id);
+              const isOverdue = isTaskOverdue(t, effectiveToday, cache);
               cellHTML += `
                 <div class="task-tail-wrapper task-tail-${t.id} ${isSelected ? 'selected' : ''}" style="position: absolute; inset: 0; z-index: auto;">
                     <div class="task-line-container transition-all duration-300" style="top: -16px; bottom: ${endsHere ? '0' : '-16px'}; pointer-events: none;">
@@ -730,7 +978,9 @@
                         ${endsHere ? `<div class="arrow-drag bottom" style="pointer-events: auto;" onpointerdown="startArrowDrag(event, '${t.id}', 'end')"><div class="arrow-down ${t.completed ? 'completed' : isOverdue ? 'overdue' : ''}"></div></div>` : ''}
                     </div>
                 </div>`;
-          });
+          };
+          for (let i = 0; i < contTasks.length; i++) renderTail(contTasks[i]);
+          for (let i = 0; i < tasks.length; i++) renderTail(tasks[i]);
           cellHTML += `</div>`;
       } else {
           cellHTML += `<div style="flex-grow: 1; pointer-events: none; min-height: 20px;"></div>`;
@@ -739,9 +989,12 @@
       cellHTML += `</div>`; return cellHTML;
     };
 
-    const generateRowHTML = (week, wIndex) => {
-      const isCurrent = checkIsCurrentWeek(week.name);
-      const wBounds = getWeekBoundaryDates(week.name);
+    const generateRowHTML = (week, wIndex, tasksByMember = null, schedCache = null) => {
+      const cache = schedCache || getScheduleCache();
+      const wBounds = cache.boundsById.get(week.id) || getWeekBoundaryDates(week.name, week.id);
+      const isCurrent = wBounds && wBounds.isCurrent !== undefined ? wBounds.isCurrent : checkIsCurrentWeek(week.name, week.id);
+      const byMember = tasksByMember || buildTasksByMemberMap();
+      const todayIso = cache.todayIso || getLocalTodayIso();
       let rowHTML = `
         <td class="td-week">
            <div class="week-content" style="${isCurrent ? 'padding: 0.5rem;' : 'padding: 0.75rem;'}">
@@ -759,23 +1012,35 @@
               </div>
            </div>
         </td>`;
-      appData.members.forEach((member) => {
-        const hasSelected = appData.tasks.some(t => selectedTaskIds.has(t.id) && t.memberId === member.id && getAffectedWeekIds(t).includes(week.id));
+      for (let i = 0; i < appData.members.length; i++) {
+        const member = appData.members[i];
         rowHTML += `<td onclick="handleCellClick(event, '${member.id}', '${week.id}')" class="td-member" data-droppable="true" data-member-id="${member.id}" data-week-id="${week.id}">`;
-        rowHTML += generateCellHTML(member, week, wBounds);
+        rowHTML += generateCellHTML(member, week, wBounds, byMember.get(member.id) || [], todayIso, cache);
         rowHTML += `</td>`;
-      });
+      }
       return rowHTML;
     };
 
-    const renderWeekRow = (weekId) => {
-      const wIndex = appData.weeks.findIndex(w => w.id === weekId);
-      const week = appData.weeks[wIndex];
-      if (!week) return;
-      const tr = document.getElementById(`row-${weekId}`);
-      if (tr) { tr.innerHTML = generateRowHTML(week, wIndex); }
-      adjustAllTextareas();
+    const renderWeekRows = (weekIds) => {
+      if (!weekIds || weekIds.length === 0) return;
+      const cache = getScheduleCache();
+      const byMember = buildTasksByMemberMap();
+      const updatedRows = [];
+      for (let i = 0; i < weekIds.length; i++) {
+        const weekId = weekIds[i];
+        const wIndex = cache.weekIndexById.has(weekId) ? cache.weekIndexById.get(weekId) : appData.weeks.findIndex(w => w.id === weekId);
+        const week = appData.weeks[wIndex];
+        if (!week) continue;
+        const tr = document.getElementById(`row-${weekId}`);
+        if (tr) {
+          tr.innerHTML = generateRowHTML(week, wIndex, byMember, cache);
+          updatedRows.push(tr);
+        }
+      }
+      adjustTextareasIn(updatedRows);
     };
+
+    const renderWeekRow = (weekId) => renderWeekRows([weekId]);
 
     window.handleBaseDateChange = (e) => {
         const newDateStr = e.target.value;
@@ -788,7 +1053,7 @@
         
         if (appData.weeks.length === 0) return;
         
-        const oldBounds = getWeekBoundaryDates(appData.weeks[0].name);
+        const oldBounds = getWeekBoundaryDates(appData.weeks[0].name, appData.weeks[0].id);
         if (!oldBounds) return;
         
         const oldStartMon = oldBounds.start;
@@ -837,15 +1102,72 @@
     window.handleInputUpdate = (el, type, id, field) => {
       if(el.tagName === 'TEXTAREA') { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
       if (type === 'member') appData.members.find(m => m.id === id)[field] = el.value;
-      if (type === 'week') appData.weeks.find(w => w.id === id)[field] = el.value;
+      if (type === 'week') { appData.weeks.find(w => w.id === id)[field] = el.value; invalidateScheduleCache(); }
       if (type === 'task') appData.tasks.find(t => t.id === id)[field] = el.value;
       saveToLocal();
     };
 
+    const patchTaskCompletionDOM = (task) => {
+      const card = document.querySelector(`.task-card-target-${task.id}`);
+      if (!card) return false;
+      const cache = getScheduleCache();
+      const isCompleted = Boolean(task.completed);
+      const isOverdue = !isCompleted && isTaskOverdue(task, cache.todayIso, cache);
+
+      card.classList.toggle('completed', isCompleted);
+      card.classList.toggle('overdue', isOverdue);
+      if (isOverdue) card.setAttribute('data-overdue', 'true');
+      else card.removeAttribute('data-overdue');
+
+      const wrapper = card.closest('.task-card-wrapper');
+      if (wrapper) {
+        const badge = wrapper.querySelector('.overdue-focus-badge');
+        if (isOverdue && !badge) {
+          wrapper.insertAdjacentHTML('afterbegin', `<span class="overdue-focus-badge" data-testid="overdue-focus-badge">일정 초과</span>`);
+        } else if (!isOverdue && badge) {
+          badge.remove();
+        }
+      }
+
+      const handle = card.querySelector('.drag-handle');
+      if (handle) handle.classList.toggle('completed', isCompleted);
+
+      const checkBtn = card.querySelector('.task-check');
+      if (checkBtn) {
+        checkBtn.classList.toggle('completed', isCompleted);
+        checkBtn.innerHTML = isCompleted
+          ? getIcon('check', 'color: var(--emerald-500); width: 16px; height: 16px;')
+          : getIcon('circle', 'color: var(--gray-300); width: 16px; height: 16px;');
+      }
+
+      const titleEl = card.querySelector('.task-title');
+      if (titleEl) titleEl.classList.toggle('completed', isCompleted);
+
+      const scopeNodes = document.querySelectorAll(`.task-element-${task.id}, .task-extending-${task.id}, .task-tail-${task.id}`);
+      scopeNodes.forEach(node => {
+        node.querySelectorAll('.task-line').forEach(line => {
+          line.classList.toggle('completed', isCompleted);
+          line.classList.toggle('overdue', isOverdue);
+          line.classList.toggle('active', !isCompleted && !isOverdue);
+        });
+        node.querySelectorAll('.arrow-up, .arrow-down').forEach(arrow => {
+          arrow.classList.toggle('completed', isCompleted);
+          arrow.classList.toggle('overdue', isOverdue);
+        });
+      });
+      return true;
+    };
+
     window.toggleCompletion = (id) => {
       const task = appData.tasks.find(t => t.id === id);
-      task.completed = !task.completed; saveToLocal(); 
-      getAffectedWeekIds(task).forEach(wId => renderWeekRow(wId)); 
+      if (!task) return;
+      task.completed = !task.completed;
+      if (!patchTaskCompletionDOM(task)) {
+        const affectedWeeks = getAffectedWeekIds(task);
+        if (affectedWeeks.length > 0) renderWeekRows(affectedWeeks);
+        else renderBoard();
+      }
+      saveToLocal();
     };
 
     window.deleteTask = (id) => {
@@ -853,14 +1175,71 @@
       const task = appData.tasks.find(t => t.id === id);
       const affectedWeeks = getAffectedWeekIds(task);
       appData.tasks = appData.tasks.filter(t => t.id !== id);
-      saveToLocal(); affectedWeeks.forEach(wId => renderWeekRow(wId)); 
+      const pruned = pruneEmptyBoundaryWeeks(true);
+      if (!pruned && affectedWeeks.length > 0) renderWeekRows(affectedWeeks);
+      else renderBoard();
+      saveToLocal();
     };
+
+    window.deleteSelectedTasks = () => {
+      if (selectedTaskIds.size === 0) return;
+      const idsToDelete = new Set(selectedTaskIds);
+      const affectedWeeks = new Set();
+      appData.tasks.forEach(t => {
+        if (idsToDelete.has(t.id)) {
+          getAffectedWeekIds(t).forEach(wId => affectedWeeks.add(wId));
+        }
+      });
+      appData.tasks = appData.tasks.filter(t => !idsToDelete.has(t.id));
+      selectedTaskIds.clear();
+      const pruned = pruneEmptyBoundaryWeeks(true);
+      if (!pruned && affectedWeeks.size > 0) renderWeekRows(Array.from(affectedWeeks));
+      else renderBoard();
+      saveToLocal();
+    };
+
+    const isEditingElement = (el) => {
+      if (!el) return false;
+      const tag = el.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+    };
+
+    const isModalOpen = () => {
+      const msgBox = document.getElementById('message-box');
+      const confirmBox = document.getElementById('confirm-box');
+      const saveOverlay = document.getElementById('ypmbok-save-done-overlay');
+      return Boolean(
+        (msgBox && msgBox.classList.contains('show')) ||
+        (confirmBox && confirmBox.classList.contains('show')) ||
+        saveOverlay
+      );
+    };
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Delete') return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (selectedTaskIds.size === 0) return;
+      if (isEditingElement(document.activeElement) || isEditingElement(e.target)) return;
+      if (isModalOpen()) return;
+      e.preventDefault();
+      deleteSelectedTasks();
+    });
 
     window.addMember = () => { appData.members.push({ id: generateId(), name: '새 파트' }); saveToLocal(); renderBoard(); };
     window.deleteMember = (memberId) => {
       showConfirm('해당 파트를 삭제하시겠습니까?\n파트에 포함된 모든 업무도 삭제됩니다.', () => {
         appData.members = appData.members.filter(m => m.id !== memberId);
         appData.tasks = appData.tasks.filter(t => t.memberId !== memberId);
+        if (appData.members.length === 0) {
+          selectedTaskIds.clear();
+          sessionAddedWeekIds.clear();
+          appData = generateInitialData();
+        } else {
+          selectedTaskIds.forEach(id => {
+            if (!appData.tasks.some(t => t.id === id)) selectedTaskIds.delete(id);
+          });
+          pruneEmptyBoundaryWeeks(true);
+        }
         saveToLocal(); renderBoard();
       });
     };
@@ -868,7 +1247,8 @@
     window.addWeek = () => {
       let newName = '';
       if (appData.weeks.length > 0) {
-        const bounds = getWeekBoundaryDates(appData.weeks[appData.weeks.length - 1].name);
+        const lastWeek = appData.weeks[appData.weeks.length - 1];
+        const bounds = getWeekBoundaryDates(lastWeek.name, lastWeek.id);
         if (bounds) {
           const nextMon = new Date(bounds.start); nextMon.setDate(nextMon.getDate() + 7);
           const nextFri = new Date(nextMon); nextFri.setDate(nextMon.getDate() + 4);
@@ -882,15 +1262,19 @@
         const f = new Date(mon); f.setDate(mon.getDate() + 4);
         newName = `${mon.getMonth() + 1}월 ${Math.ceil(mon.getDate() / 7)}주차\n(${formatDate(mon)} ~ ${formatDate(f)})`;
       }
-      appData.weeks.push({ id: generateId(), name: newName });
+      const newWeekId = generateId();
+      appData.weeks.push({ id: newWeekId, name: newName });
+      sessionAddedWeekIds.add(newWeekId);
       saveToLocal(); renderBoard();
     };
 
     window.addTask = (memberId, weekId) => {
+      sessionAddedWeekIds.delete(weekId);
       const cellTasks = appData.tasks.filter(t => t.memberId === memberId && t.weekId === weekId);
       const nextOrder = cellTasks.length > 0 ? Math.max(...cellTasks.map(t => t.order)) + 1 : 0;
       let dStart = '', dEnd = '';
-      const wBounds = getWeekBoundaryDates(appData.weeks.find(w => w.id === weekId).name);
+      const targetWeek = appData.weeks.find(w => w.id === weekId);
+      const wBounds = targetWeek ? getWeekBoundaryDates(targetWeek.name, targetWeek.id) : null;
       if (wBounds) { 
         dStart = getFormattedDateString(adjustToBusinessDay(wBounds.start, false)); 
         dEnd = getFormattedDateString(adjustToBusinessDay(wBounds.end, true)); 
@@ -933,7 +1317,7 @@
         const targetWeekId = dropZone.getAttribute('data-week-id');
         const targetWeek = appData.weeks.find(w => w.id === targetWeekId);
         if (targetWeek) {
-          const bounds = getWeekBoundaryDates(targetWeek.name);
+          const bounds = getWeekBoundaryDates(targetWeek.name, targetWeek.id);
           const task = arrowDragState.task; const oldAffected = getAffectedWeekIds(task);
           
           const tIdx = appData.weeks.findIndex(w => w.id === task.weekId);
@@ -964,9 +1348,13 @@
             if (startObj && newEnd < startObj) { showMessage("완료일이 시작일보다 빠를 수 없습니다."); } 
             else { task.endDate = getFormattedDateString(newEnd); }
           }
+          const pruned = pruneEmptyBoundaryWeeks(true);
           saveToLocal();
-          const newAffected = getAffectedWeekIds(task);
-          Array.from(new Set([...oldAffected, ...newAffected])).forEach(wId => renderWeekRow(wId));
+          if (pruned) renderBoard();
+          else {
+            const newAffected = getAffectedWeekIds(task);
+            renderWeekRows(Array.from(new Set([...oldAffected, ...newAffected])));
+          }
         }
       }
       arrowDragState = { isDragging: false };
@@ -1021,7 +1409,7 @@
         if (task.weekId !== targetWeekId) {
           const targetWeek = appData.weeks.find(w => w.id === targetWeekId);
           if (targetWeek) {
-            const bounds = getWeekBoundaryDates(targetWeek.name);
+            const bounds = getWeekBoundaryDates(targetWeek.name, targetWeek.id);
             if (bounds) {
               const oldStart = toDateObj(task.startDate); const oldEnd = toDateObj(task.endDate);
               task.startDate = getFormattedDateString(bounds.start);
@@ -1049,9 +1437,13 @@
 
         cellTasks.forEach((t, i) => { t.order = i; });
 
+        const pruned = pruneEmptyBoundaryWeeks(true);
         saveToLocal();
-        const newAffected = getAffectedWeekIds(task);
-        Array.from(new Set([...oldAffected, ...newAffected])).forEach(wId => renderWeekRow(wId));
+        if (pruned) renderBoard();
+        else {
+          const newAffected = getAffectedWeekIds(task);
+          renderWeekRows(Array.from(new Set([...oldAffected, ...newAffected])));
+        }
       } else {
         renderWeekRow(dragState.task.weekId);
       }
@@ -1060,6 +1452,10 @@
 
     const renderBoard = () => {
       if(!appData) return;
+      normalizeTaskDatesToWeeks();
+      pruneEmptyBoundaryWeeks(true);
+      const cache = getScheduleCache();
+      const byMember = buildTasksByMemberMap();
       const thead = document.getElementById('board-head');
       let theadHTML = `<tr><th class="th-corner"><div class="th-corner-content">${getIcon('calendar')} Schedule</div></th>`;
       appData.members.forEach((m, index) => {
@@ -1069,14 +1465,15 @@
       thead.innerHTML = theadHTML;
       const tbody = document.getElementById('board-body'); let tbodyHTML = '';
       appData.weeks.forEach((week, index) => {
-        const isCurrent = checkIsCurrentWeek(week.name);
+        const wB = cache.boundsById.get(week.id);
+        const isCurrent = wB ? wB.isCurrent : checkIsCurrentWeek(week.name, week.id);
         tbodyHTML += `<tr id="row-${week.id}" class="group/row ${isCurrent ? 'row-current' : ''}" data-week-id="${week.id}">`;
-        tbodyHTML += generateRowHTML(week, index); 
+        tbodyHTML += generateRowHTML(week, index, byMember, cache); 
         tbodyHTML += `</tr>`;
       });
       tbodyHTML += `<tr><td class="td-week" style="border-right: none; text-align: center; padding: 1rem;"><button onclick="addWeek()" class="add-week-btn group">${getIcon('plus')} 주차 연장</button></td><td colspan="${appData.members.length + 1}"></td></tr>`;
       tbody.innerHTML = tbodyHTML;
-      document.getElementById('logo-icon-wrapper').innerHTML = getIcon('layout');
+      // Removed overwriting of logo-icon-wrapper
       document.getElementById('btn-merge-wrapper').innerHTML = getIcon('layers') + ' 데이터 합치기';
       document.getElementById('btn-import-wrapper').innerHTML = getIcon('upload') + ' 불러오기';
       document.getElementById('btn-save-wrapper').innerHTML = getIcon('save') + ' 진행 상태 저장';
@@ -1124,6 +1521,7 @@
       appData.weeks = Array.from(mergedWeeks.values());
       appData.tasks = Array.from(mergedTasks.values());
       fixWeeksOrder();
+      sessionAddedWeekIds.clear();
       saveToLocal(); renderBoard();
       e.target.value = '';
     };
@@ -1134,7 +1532,7 @@
         try {
           let p; if(f.name.endsWith('.js')) p = new Function(`return ${ev.target.result.replace(/^window\.defaultFlowExData\s*=\s*/, '').replace(/;$/, '')}`)();
           else p = JSON.parse(ev.target.result);
-          if (p.members) { appData = p; fixWeeksOrder(); saveToLocal(); renderBoard(); }
+          if (p.members) { appData = p; fixWeeksOrder(); sessionAddedWeekIds.clear(); saveToLocal(); renderBoard(); }
         } catch (e) { showMessage('형식 오류'); }
       }; r.readAsText(f);
       e.target.value = '';
@@ -1144,6 +1542,12 @@
     // 다운로드 시 파일명 및 객체명 default_flow2 업데이트
     // ==========================================
     window.handleSaveDefaultFlow = async () => {
+      normalizeTaskDatesToWeeks();
+      const prunedData = getPrunedFlowData(appData, null);
+      const didPrune = prunedData !== appData;
+      appData = prunedData;
+      sessionAddedWeekIds.clear();
+      if (didPrune) invalidateScheduleCache();
       saveToLocal();
       const appDataStr = JSON.stringify(appData);
       try {
@@ -1157,9 +1561,11 @@
           localStorage.setItem('weekly_flow2_hash', appDataStr);
           localStorage.removeItem('weekly_flow2_dirty');
         } catch (e) { }
+        if (didPrune) renderBoard();
         showSaveDoneModal();
       } catch (err) {
         console.error('서버 저장 실패, 파일 다운로드로 폴백:', err);
+        if (didPrune) renderBoard();
         const jsContent = `window.defaultFlowExData = ${JSON.stringify(appData, null, 2)};`;
         if (typeof window.__PMBOK_SAVE_FILE__ === 'function') {
           try {
@@ -1212,7 +1618,9 @@
 
     window.handleExport = async () => {
       const fileName = 'default_flow2.json';
-      const jsonText = JSON.stringify(appData, null, 2);
+      normalizeTaskDatesToWeeks();
+      const prunedData = getPrunedFlowData(appData, null);
+      const jsonText = JSON.stringify(prunedData, null, 2);
       if (typeof window.__PMBOK_SAVE_FILE__ === 'function') {
         try {
           const res = await window.__PMBOK_SAVE_FILE__(fileName, jsonText, 'JSON Files', ['json']);
@@ -1296,7 +1704,7 @@
       await loadData();
       setTimeout(() => {
         if (!appData || !appData.weeks) return;
-        const currentWeekIndex = appData.weeks.findIndex(w => checkIsCurrentWeek(w.name));
+        const currentWeekIndex = appData.weeks.findIndex(w => checkIsCurrentWeek(w.name, w.id));
         if (currentWeekIndex !== -1) {
           const targetIndex = Math.max(0, currentWeekIndex - 2);
           const targetWeek = appData.weeks[targetIndex];

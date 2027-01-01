@@ -5,6 +5,10 @@ import {
   computeMindmapLayout,
   findOverlappingNodePairs,
   measureNodeDimensions,
+  QUICK_ACTION_POPUP_CLEARANCE,
+  OVERDUE_BADGE_TOP_CLEARANCE,
+  OVERDUE_RING_BOTTOM_CLEARANCE,
+  SIBLING_VERTICAL_GAP,
 } from './mindmapLayout.ts';
 
 const SAMPLE_COMPLEX_MD = `# 🧠 소프트웨어 품질보증 절차서 (IL-NQAP-0303) 마인드맵
@@ -134,5 +138,104 @@ test('single-child nodes (no siblings, y1 === y2) receive valid non-white branch
       `Single-child connector ${conn.id} must have a visible branch color, got ${conn.color}`
     );
   }
+});
+
+test('computeMindmapLayout reserves bottom clearance for selected node quick-action popup without covering sibling', () => {
+  const md = `# 루트
+## 대주제 1
+* 형제 노드 A
+* 형제 노드 B
+* 형제 노드 C
+`;
+  const root = parseMarkdownToMindmap(md);
+  const siblingA = root.children[0].children[0];
+  const siblingB = root.children[0].children[1];
+
+  const normalLayout = computeMindmapLayout(root, 'balanced');
+  const normalA = normalLayout.flatNodes.find((n) => n.node.id === siblingA.id)!;
+  const normalB = normalLayout.flatNodes.find((n) => n.node.id === siblingB.id)!;
+  const normalGap = normalB.y - (normalA.y + normalA.height);
+  assert.equal(normalGap, SIBLING_VERTICAL_GAP);
+
+  const popupLayout = computeMindmapLayout(root, 'balanced', undefined, {
+    [siblingA.id]: QUICK_ACTION_POPUP_CLEARANCE,
+  });
+  const popupA = popupLayout.flatNodes.find((n) => n.node.id === siblingA.id)!;
+  const popupB = popupLayout.flatNodes.find((n) => n.node.id === siblingB.id)!;
+  const expandedGap = popupB.y - (popupA.y + popupA.height);
+
+  assert.equal(popupA.height, normalA.height, 'Node box height itself should not stretch');
+  assert.equal(
+    expandedGap,
+    SIBLING_VERTICAL_GAP + QUICK_ACTION_POPUP_CLEARANCE,
+    'Gap below selected node should expand by QUICK_ACTION_POPUP_CLEARANCE'
+  );
+  assert.equal(findOverlappingNodePairs(popupLayout.flatNodes, 4).length, 0);
+});
+
+test('computeMindmapLayout separates adjacent overdue nodes and selected-above-overdue siblings without overlay collisions', () => {
+  const md = `# 루트
+## 대주제 1
+* 일정 초과 노드 A
+* 일정 초과 노드 B
+* 일반 노드 C
+`;
+  const root = parseMarkdownToMindmap(md);
+  const nodeA = root.children[0].children[0];
+  const nodeB = root.children[0].children[1];
+  const nodeC = root.children[0].children[2];
+
+  // Case 1: Both A and B are overdue
+  const overdueLayout = computeMindmapLayout(
+    root,
+    'balanced',
+    undefined,
+    {
+      [nodeA.id]: OVERDUE_RING_BOTTOM_CLEARANCE,
+      [nodeB.id]: OVERDUE_RING_BOTTOM_CLEARANCE,
+    },
+    {
+      [nodeA.id]: OVERDUE_BADGE_TOP_CLEARANCE,
+      [nodeB.id]: OVERDUE_BADGE_TOP_CLEARANCE,
+    }
+  );
+  const posA1 = overdueLayout.flatNodes.find((n) => n.node.id === nodeA.id)!;
+  const posB1 = overdueLayout.flatNodes.find((n) => n.node.id === nodeB.id)!;
+  const posC1 = overdueLayout.flatNodes.find((n) => n.node.id === nodeC.id)!;
+
+  assert.equal(
+    posB1.y - (posA1.y + posA1.height),
+    OVERDUE_RING_BOTTOM_CLEARANCE + SIBLING_VERTICAL_GAP + OVERDUE_BADGE_TOP_CLEARANCE,
+    'Adjacent overdue siblings must reserve both bottom ring and top badge clearances'
+  );
+  assert.equal(
+    posC1.y - (posB1.y + posB1.height),
+    OVERDUE_RING_BOTTOM_CLEARANCE + SIBLING_VERTICAL_GAP,
+    'Normal sibling below overdue node should clear the outer red ring'
+  );
+  assert.equal(findOverlappingNodePairs(overdueLayout.flatNodes, 4).length, 0);
+
+  // Case 2: A is selected (quick-action popup) AND overdue, directly above overdue B
+  const combinedLayout = computeMindmapLayout(
+    root,
+    'balanced',
+    undefined,
+    {
+      [nodeA.id]: Math.max(OVERDUE_RING_BOTTOM_CLEARANCE, QUICK_ACTION_POPUP_CLEARANCE),
+      [nodeB.id]: OVERDUE_RING_BOTTOM_CLEARANCE,
+    },
+    {
+      [nodeA.id]: OVERDUE_BADGE_TOP_CLEARANCE,
+      [nodeB.id]: OVERDUE_BADGE_TOP_CLEARANCE,
+    }
+  );
+  const posA2 = combinedLayout.flatNodes.find((n) => n.node.id === nodeA.id)!;
+  const posB2 = combinedLayout.flatNodes.find((n) => n.node.id === nodeB.id)!;
+  assert.equal(
+    posB2.y - (posA2.y + posA2.height),
+    QUICK_ACTION_POPUP_CLEARANCE + SIBLING_VERTICAL_GAP + OVERDUE_BADGE_TOP_CLEARANCE,
+    'Selected node above overdue sibling must clear both the popup bar and the overdue badge'
+  );
+  assert.equal(findOverlappingNodePairs(combinedLayout.flatNodes, 4).length, 0);
 });
 
