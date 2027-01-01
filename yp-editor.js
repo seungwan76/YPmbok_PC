@@ -26,6 +26,7 @@
     'link': '<path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" x2="16" y1="12" y2="12"/>',
     'image-plus': '<path d="M16 5h6"/><path d="M19 2v6"/><path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/><circle cx="9" cy="9" r="2"/>',
     'table': '<path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/>',
+    'card-box': '<rect width="18" height="18" x="3" y="3" rx="2"/><line x1="3" x2="21" y1="9" y2="9"/><line x1="7" x2="15" y1="14" y2="14"/>',
     'file-code': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m10 13-2 2 2 2"/><path d="m14 17 2-2-2-2"/>',
     'file-output': '<path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M4 7V4a2 2 0 0 1 2-2 2 2 0 0 0-2 2"/><path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4"/><path d="M2 15h10"/><path d="m5 12-3 3 3 3"/>',
     'sun': '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
@@ -94,6 +95,301 @@
     { color: '#e2e8f0', label: '회색' },
   ];
 
+  const CARD_BOX_PRESETS = [
+    { id: 'beige', label: '베이지', bg: '#f3f0e0', border: '#d6d0b8', accent: '#b4a373', darkBg: '#1f1d17', darkBorder: '#474133' },
+    { id: 'white', label: '흰색', bg: '#ffffff', border: '#cbd5e1', accent: '#64748b', darkBg: '#16161a', darkBorder: '#334155' },
+    { id: 'blue', label: '파랑', bg: '#eff6ff', border: '#bfdbfe', accent: '#2563eb', darkBg: '#121d2f', darkBorder: '#27436e' },
+    { id: 'green', label: '초록', bg: '#f0fdf4', border: '#bbf7d0', accent: '#16a34a', darkBg: '#102218', darkBorder: '#1f4a32' },
+    { id: 'yellow', label: '노랑', bg: '#fefce8', border: '#fde68a', accent: '#ca8a04', darkBg: '#231e10', darkBorder: '#52441b' },
+    { id: 'red', label: '빨강', bg: '#fef2f2', border: '#fecaca', accent: '#dc2626', darkBg: '#261416', darkBorder: '#5c282e' },
+    { id: 'purple', label: '보라', bg: '#f5f3ff', border: '#ddd6fe', accent: '#7c3aed', darkBg: '#1c152b', darkBorder: '#3e2c63' },
+  ];
+
+  function deriveCardColors(bgHex) {
+    const preset = CARD_BOX_PRESETS.find((p) => p.bg.toLowerCase() === String(bgHex || '').toLowerCase());
+    if (preset) return preset;
+    const rgb = parseCssColor(bgHex) || [243, 240, 224, 1];
+    const [h, s, l] = rgbToHsl(rgb[0], rgb[1], rgb[2]);
+    const borderRgb = hslToRgb(h, Math.min(0.65, s), Math.max(0.25, l - 0.14));
+    const accentRgb = hslToRgb(h, Math.min(0.78, Math.max(s, 0.5)), Math.min(0.48, Math.max(0.32, l - 0.35)));
+    const darkBgRgb = hslToRgb(h, Math.min(0.42, s), 0.12);
+    const darkBorderRgb = hslToRgb(h, Math.min(0.45, s), 0.28);
+    const hex = (arr) => '#' + arr.map((v) => v.toString(16).padStart(2, '0')).join('');
+    return {
+      id: 'custom',
+      label: '직접 선택',
+      bg: hex([rgb[0], rgb[1], rgb[2]]),
+      border: hex(borderRgb),
+      accent: hex(accentRgb),
+      darkBg: hex(darkBgRgb),
+      darkBorder: hex(darkBorderRgb),
+    };
+  }
+
+  function buildDarkSurfaceForBg(bgRgb) {
+    const chroma = (Math.max(bgRgb[0], bgRgb[1], bgRgb[2]) - Math.min(bgRgb[0], bgRgb[1], bgRgb[2])) / 255;
+    if (chroma < 0.06) return { bg: '#16161a', border: '#334155' };
+    const [h, s] = rgbToHsl(bgRgb[0], bgRgb[1], bgRgb[2]);
+    const bgArr = hslToRgb(h, Math.min(0.42, Math.max(0.18, s)), 0.12);
+    const bdArr = hslToRgb(h, Math.min(0.45, Math.max(0.18, s)), 0.28);
+    const hex = (arr) => '#' + arr.map((v) => v.toString(16).padStart(2, '0')).join('');
+    return { bg: hex(bgArr), border: hex(bdArr) };
+  }
+
+  // =========================================================================
+  // Non-destructive WCAG Contrast Adapter for Dark Theme
+  // Never mutates user's original inline colors/styles when saving or exporting.
+  // =========================================================================
+  const AUTO_ATTRS = ['data-yp-dark-fg', 'data-yp-dark-bg', 'data-yp-dark-border'];
+  const AUTO_VARS = ['--yp-dark-fg', '--yp-dark-bg', '--yp-dark-border'];
+  const BLOCK_TAGS = new Set([
+    'DIV', 'P', 'SECTION', 'ARTICLE', 'HEADER', 'FOOTER', 'MAIN', 'ASIDE',
+    'BLOCKQUOTE', 'PRE', 'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TH', 'TD',
+    'UL', 'OL', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'DETAILS', 'SUMMARY', 'FIGURE', 'FIGCAPTION'
+  ]);
+  const CANVAS_DARK_LUM = 0.0023;
+
+  const colorParseCanvas = document.createElement('canvas');
+  colorParseCanvas.width = 1;
+  colorParseCanvas.height = 1;
+  const colorParseCtx = colorParseCanvas.getContext('2d');
+  const parsedColorCache = new Map();
+
+  function parseCssColor(raw) {
+    if (!raw) return null;
+    const key = String(raw).trim().toLowerCase();
+    if (!key || key === 'transparent' || key === 'inherit' || key === 'initial' || key === 'unset' || key === 'currentcolor' || key === 'none') {
+      return null;
+    }
+    if (parsedColorCache.has(key)) return parsedColorCache.get(key);
+
+    let result = null;
+    const rgbaMatch = key.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+%?))?\s*\)$/);
+    if (rgbaMatch) {
+      let a = 1;
+      if (rgbaMatch[4] !== undefined) {
+        a = rgbaMatch[4].endsWith('%') ? parseFloat(rgbaMatch[4]) / 100 : parseFloat(rgbaMatch[4]);
+      }
+      result = [
+        Math.max(0, Math.min(255, Math.round(parseFloat(rgbaMatch[1])))),
+        Math.max(0, Math.min(255, Math.round(parseFloat(rgbaMatch[2])))),
+        Math.max(0, Math.min(255, Math.round(parseFloat(rgbaMatch[3])))),
+        Math.max(0, Math.min(1, isNaN(a) ? 1 : a)),
+      ];
+    } else if (colorParseCtx) {
+      try {
+        colorParseCtx.clearRect(0, 0, 1, 1);
+        colorParseCtx.fillStyle = 'rgba(0,0,0,0)';
+        colorParseCtx.fillStyle = key;
+        const normalized = colorParseCtx.fillStyle;
+        if (normalized.startsWith('#') && normalized.length === 7) {
+          result = [
+            parseInt(normalized.slice(1, 3), 16),
+            parseInt(normalized.slice(3, 5), 16),
+            parseInt(normalized.slice(5, 7), 16),
+            1,
+          ];
+        } else {
+          const m = normalized.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+))?\s*\)$/);
+          if (m) {
+            result = [
+              Math.round(parseFloat(m[1])),
+              Math.round(parseFloat(m[2])),
+              Math.round(parseFloat(m[3])),
+              m[4] !== undefined ? parseFloat(m[4]) : 1,
+            ];
+          }
+        }
+      } catch (_e) {}
+    }
+    if (parsedColorCache.size > 500) parsedColorCache.clear();
+    parsedColorCache.set(key, result);
+    return result;
+  }
+
+  function relLuminance(r, g, b) {
+    const ch = (v) => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b);
+  }
+
+  function contrastRatio(l1, l2) {
+    const hi = Math.max(l1, l2);
+    const lo = Math.min(l1, l2);
+    return (hi + 0.05) / (lo + 0.05);
+  }
+
+  function rgbToHsl(r, g, b) {
+    const rn = r / 255, gn = g / 255, bn = b / 255;
+    const max = Math.max(rn, gn, bn), min = Math.min(rn, gn, bn);
+    let h = 0, s = 0;
+    const l = (max + min) / 2;
+    if (max !== min) {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === rn) h = (gn - bn) / d + (gn < bn ? 6 : 0);
+      else if (max === gn) h = (bn - rn) / d + 2;
+      else h = (rn - gn) / d + 4;
+      h /= 6;
+    }
+    return [h, s, l];
+  }
+
+  function hslToRgb(h, s, l) {
+    if (s === 0) {
+      const v = Math.round(l * 255);
+      return [v, v, v];
+    }
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    const hue2rgb = (t) => {
+      let tt = t;
+      if (tt < 0) tt += 1;
+      if (tt > 1) tt -= 1;
+      if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+      if (tt < 1 / 2) return q;
+      if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+      return p;
+    };
+    return [
+      Math.round(hue2rgb(h + 1 / 3) * 255),
+      Math.round(hue2rgb(h) * 255),
+      Math.round(hue2rgb(h - 1 / 3) * 255),
+    ];
+  }
+
+  function adaptFgForDark(rgb) {
+    const lum = relLuminance(rgb[0], rgb[1], rgb[2]);
+    if (contrastRatio(lum, CANVAS_DARK_LUM) >= 4.5) return null;
+    const chroma = (Math.max(rgb[0], rgb[1], rgb[2]) - Math.min(rgb[0], rgb[1], rgb[2])) / 255;
+    const [h, s, l] = rgbToHsl(rgb[0], rgb[1], rgb[2]);
+    // Neutral black / charcoal / dark slate gray -> crisp light gray matching YPmd dark theme
+    if (chroma < 0.16 || s < 0.14) {
+      return lum >= 0.08 ? '#cbd5e1' : '#e2e8f0';
+    }
+    // Genuinely colored dark text (navy, dark red, dark green, dark purple, etc.) -> lift lightness preserving hue
+    const nextS = Math.min(0.88, Math.max(s, 0.55));
+    let nextL = Math.max(l, 0.45);
+    let out = hslToRgb(h, nextS, nextL);
+    let guard = 0;
+    while (contrastRatio(relLuminance(out[0], out[1], out[2]), CANVAS_DARK_LUM) < 5.4 && nextL < 0.84 && guard < 30) {
+      nextL += 0.02;
+      out = hslToRgb(h, nextS, nextL);
+      guard++;
+    }
+    return `rgb(${out[0]}, ${out[1]}, ${out[2]})`;
+  }
+
+  function adaptFgForLightSurface(rgb, bgLum) {
+    const lum = relLuminance(rgb[0], rgb[1], rgb[2]);
+    if (contrastRatio(lum, bgLum) >= 4.5) return null;
+    return '#0f172a';
+  }
+
+  function stripAutoContrastAttrs(root) {
+    if (!root) return;
+    const selector = AUTO_ATTRS.map((a) => `[${a}]`).join(',');
+    root.querySelectorAll(selector).forEach((el) => {
+      AUTO_ATTRS.forEach((a) => el.removeAttribute(a));
+      AUTO_VARS.forEach((v) => el.style.removeProperty(v));
+      if (!el.getAttribute('style') || !el.getAttribute('style').trim()) {
+        el.removeAttribute('style');
+      }
+    });
+  }
+
+  function syncCanvasContrast(canvas) {
+    if (!canvas) return;
+    stripAutoContrastAttrs(canvas);
+    const elements = canvas.querySelectorAll('[style], font[color], [bgcolor]');
+    if (!elements.length) return;
+
+    // First pass: adapt opaque light block backgrounds (keep inline highlighter <span>/<mark> pastel!)
+    const adaptedBgMap = new WeakMap();
+    elements.forEach((el) => {
+      if (!BLOCK_TAGS.has(el.tagName)) return;
+      const rawBg = el.style.backgroundColor || el.getAttribute('bgcolor') || '';
+      if (!rawBg) return;
+      const parsed = parseCssColor(rawBg);
+      if (!parsed || parsed[3] < 0.45) return;
+      const bgLum = relLuminance(parsed[0], parsed[1], parsed[2]);
+      if (bgLum > 0.45) {
+        const preset = el.classList.contains('yp-card-box')
+          ? CARD_BOX_PRESETS.find((p) => p.bg.toLowerCase() === (el.dataset.ypCardColor || '').toLowerCase())
+          : null;
+        const darkPair = preset
+          ? { bg: preset.darkBg, border: preset.darkBorder }
+          : (el.classList.contains('yp-card-box') || el.tagName === 'DIV')
+            ? buildDarkSurfaceForBg(parsed)
+            : {
+                bg: (el.tagName === 'TH' || el.tagName === 'H1' || el.tagName === 'H2' || el.tagName === 'H3' || el.tagName === 'H4') ? '#1e293b' : '#16161a',
+                border: '#334155',
+              };
+        el.setAttribute('data-yp-dark-bg', '1');
+        el.style.setProperty('--yp-dark-bg', darkPair.bg);
+        adaptedBgMap.set(el, 0.015);
+
+        const rawBorder = el.style.borderColor || el.style.borderLeftColor || '';
+        if (rawBorder) {
+          const bp = parseCssColor(rawBorder);
+          if (bp && bp[3] >= 0.4 && relLuminance(bp[0], bp[1], bp[2]) > 0.35) {
+            el.setAttribute('data-yp-dark-border', '1');
+            el.style.setProperty('--yp-dark-border', darkPair.border);
+          }
+        }
+      } else if (bgLum > 0.16 && parsed[3] >= 0.7) {
+        adaptedBgMap.set(el, bgLum);
+      }
+    });
+
+    const getEffectiveBgLum = (el) => {
+      let cur = el;
+      while (cur && cur !== canvas) {
+        if (adaptedBgMap.has(cur)) return adaptedBgMap.get(cur);
+        const rawBg = cur.style && cur.style.backgroundColor;
+        if (rawBg) {
+          const parsed = parseCssColor(rawBg);
+          if (parsed && parsed[3] >= 0.55) {
+            return relLuminance(parsed[0], parsed[1], parsed[2]);
+          }
+        }
+        cur = cur.parentElement;
+      }
+      return CANVAS_DARK_LUM;
+    };
+
+    // Second pass: adapt foreground text color against effective background
+    elements.forEach((el) => {
+      const rawFg = (el.style && el.style.color) || (el.tagName === 'FONT' ? el.getAttribute('color') : '') || '';
+      const hasInlineBg = el.style && el.style.backgroundColor && !BLOCK_TAGS.has(el.tagName);
+      if (!rawFg && !hasInlineBg) return;
+
+      const bgLum = getEffectiveBgLum(el);
+      if (rawFg) {
+        const parsed = parseCssColor(rawFg);
+        if (!parsed) return;
+        if (bgLum > 0.4) {
+          const fg = adaptFgForLightSurface(parsed, bgLum);
+          if (fg) {
+            el.setAttribute('data-yp-dark-fg', '1');
+            el.style.setProperty('--yp-dark-fg', fg);
+          }
+        } else {
+          const fg = adaptFgForDark(parsed);
+          if (fg) {
+            el.setAttribute('data-yp-dark-fg', '1');
+            el.style.setProperty('--yp-dark-fg', fg);
+          }
+        }
+      } else if (hasInlineBg && bgLum > 0.4) {
+        el.setAttribute('data-yp-dark-fg', '1');
+        el.style.setProperty('--yp-dark-fg', '#0f172a');
+      }
+    });
+  }
+
   // =========================================================================
   // Theme Management (shared across Group List, Memo, List)
   // =========================================================================
@@ -110,6 +406,10 @@
   function applyThemeToDOM(theme) {
     document.querySelectorAll('.yp-editor-dialog, .yp-submodal-overlay, .yp-lightbox-dialog').forEach((el) => {
       el.setAttribute('data-yp-theme', theme);
+      const canvasEl = el.querySelector('[data-yp-canvas]');
+      if (canvasEl) {
+        syncCanvasContrast(canvasEl);
+      }
     });
     document.querySelectorAll('[data-yp-theme-toggle]').forEach((btn) => {
       const isDark = theme === 'dark';
@@ -229,6 +529,7 @@
   .doc-body h2 { font-size: 1.35em; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.16em; }
   .doc-body h3 { font-size: 1.15em; }
   .doc-body h4 { font-size: 1.02em; }
+  .doc-body b, .doc-body strong { font-weight: 700; }
   .doc-body p { margin: 0.45em 0; }
   .doc-body a { color: #2563eb; text-decoration: underline; text-underline-offset: 2px; }
   .doc-body ul, .doc-body ol { padding-left: 1.6em; margin: 0.5em 0; }
@@ -255,6 +556,10 @@
   .doc-body .task-list-item input[type="checkbox"]:checked + .task-text { color: #64748b; text-decoration: line-through; }
   .doc-body .memo-checkbox { width: 16px; height: 16px; accent-color: #2563eb; vertical-align: middle; margin-right: 8px; }
   .doc-body *:has(> .memo-checkbox:checked) { color: #64748b; text-decoration: line-through; }
+  .doc-body .yp-card-box { border-radius: 6px; padding: 12px 16px; margin: 12px 0; break-inside: avoid; }
+  .doc-body .yp-card-box > :first-child { margin-top: 0; }
+  .doc-body .yp-card-box > :last-child { margin-bottom: 0; }
+  .doc-body .yp-card-title { font-weight: 700; font-size: 1.04em; margin: 0 0 6px; }
   @media print {
     body { background: #fff; padding: 0; }
     .doc { border: 0; box-shadow: none; padding: 0; max-width: none; }
@@ -748,6 +1053,178 @@
     });
   }
 
+  function applyCardBoxStyles(el, bgColor, hasAccentBar) {
+    const palette = deriveCardColors(bgColor);
+    el.classList.add('yp-card-box');
+    el.setAttribute('data-yp-card-color', palette.bg);
+    el.setAttribute('data-yp-card-accent', hasAccentBar ? '1' : '0');
+    el.style.backgroundColor = palette.bg;
+    el.style.borderRadius = '6px';
+    el.style.padding = '12px 16px';
+    el.style.margin = '12px 0';
+    if (hasAccentBar) {
+      el.style.border = `1px solid ${palette.border}`;
+      el.style.borderLeft = `4px solid ${palette.accent}`;
+    } else {
+      el.style.border = `1px solid ${palette.border}`;
+      el.style.borderLeft = `1px solid ${palette.border}`;
+    }
+  }
+
+  function openCardBoxModal(opts) {
+    const host = opts.host || document.body;
+    const isEdit = Boolean(opts.isEdit);
+    let selectedBg = opts.bgColor || CARD_BOX_PRESETS[0].bg;
+    let hasAccentBar = Boolean(opts.hasAccentBar);
+    const initialTitle = opts.title || '';
+
+    const overlay = document.createElement('div');
+    overlay.className = 'yp-submodal-overlay';
+    overlay.setAttribute('data-yp-theme', getTheme());
+
+    const swatchesHtml = CARD_BOX_PRESETS.map(
+      (p) => `<button type="button" class="yp-card-swatch" data-bg="${p.bg}" style="background:${p.bg};border-color:${p.border};" title="${p.label}" aria-label="배경색 ${p.label}"></button>`
+    ).join('');
+
+    overlay.innerHTML = `
+      <div class="yp-submodal-card" role="dialog" aria-modal="true" aria-label="${isEdit ? '카드 박스 편집' : '카드 박스 삽입'}">
+        <div class="yp-submodal-head">
+          <h3>${isEdit ? '카드 박스 편집' : '카드 박스 삽입'}</h3>
+          <button type="button" class="yp-tb-btn is-icon" data-close title="닫기" aria-label="닫기">${svgIcon('x')}</button>
+        </div>
+        <div class="yp-submodal-body">
+          <div class="yp-field">
+            <label for="yp-card-title-input">제목 (선택)</label>
+            <input id="yp-card-title-input" class="yp-input" type="text" placeholder="예: 1. 핵심 주제 (비워두면 본문만 표시)" autocomplete="off">
+          </div>
+          <div class="yp-field">
+            <label>배경 색상</label>
+            <div class="yp-card-swatches">
+              ${swatchesHtml}
+              <button type="button" class="yp-card-swatch is-custom" data-custom-btn title="직접 색상 선택" aria-label="직접 색상 선택">${svgIcon('palette')}</button>
+              <input type="color" data-custom-input value="${escapeHtml(selectedBg)}" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;" tabindex="-1" aria-hidden="true">
+            </div>
+          </div>
+          <div class="yp-field">
+            <label>테두리 스타일</label>
+            <div class="yp-card-style-row">
+              <button type="button" class="yp-card-style-btn" data-accent="0">기본 박스</button>
+              <button type="button" class="yp-card-style-btn" data-accent="1">좌측 강조선</button>
+            </div>
+          </div>
+          <div class="yp-field">
+            <label>미리보기</label>
+            <div class="yp-card-preview-wrap">
+              <div class="yp-card-preview" data-preview>
+                <div class="yp-card-preview-title" data-preview-title></div>
+                <div>카드 박스 안에 본문을 작성할 수 있습니다.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="yp-submodal-foot">
+          ${isEdit ? '<button type="button" class="yp-btn" data-unwrap>박스 해제</button>' : ''}
+          <button type="button" class="yp-btn is-primary" data-apply>${isEdit ? '적용' : '삽입'}</button>
+        </div>
+      </div>`;
+    host.appendChild(overlay);
+
+    const titleInput = overlay.querySelector('#yp-card-title-input');
+    const customBtn = overlay.querySelector('[data-custom-btn]');
+    const customInput = overlay.querySelector('[data-custom-input]');
+    const preview = overlay.querySelector('[data-preview]');
+    const previewTitle = overlay.querySelector('[data-preview-title]');
+    titleInput.value = initialTitle;
+
+    const updateUI = () => {
+      const palette = deriveCardColors(selectedBg);
+      const isDark = getTheme() === 'dark';
+      const isPreset = CARD_BOX_PRESETS.some((p) => p.bg.toLowerCase() === selectedBg.toLowerCase());
+      overlay.querySelectorAll('[data-bg]').forEach((btn) => {
+        btn.classList.toggle('is-selected', btn.dataset.bg.toLowerCase() === selectedBg.toLowerCase());
+      });
+      customBtn.classList.toggle('is-selected', !isPreset);
+      if (!isPreset) {
+        customBtn.style.backgroundColor = selectedBg;
+      } else {
+        customBtn.style.backgroundColor = '';
+      }
+      overlay.querySelectorAll('[data-accent]').forEach((btn) => {
+        btn.classList.toggle('is-selected', (btn.dataset.accent === '1') === hasAccentBar);
+      });
+      preview.style.backgroundColor = isDark ? palette.darkBg : palette.bg;
+      preview.style.color = isDark ? '#e2e8f0' : '#1e293b';
+      preview.style.border = `1px solid ${isDark ? palette.darkBorder : palette.border}`;
+      if (hasAccentBar) {
+        preview.style.borderLeft = `4px solid ${palette.accent}`;
+      }
+      const tVal = titleInput.value.trim();
+      previewTitle.textContent = tVal;
+      previewTitle.style.display = tVal ? 'block' : 'none';
+    };
+
+    updateUI();
+
+    overlay.querySelectorAll('[data-bg]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedBg = btn.dataset.bg;
+        customInput.value = selectedBg;
+        updateUI();
+      });
+    });
+    customBtn.addEventListener('click', () => customInput.click());
+    customInput.addEventListener('input', () => {
+      selectedBg = customInput.value;
+      updateUI();
+    });
+    overlay.querySelectorAll('[data-accent]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        hasAccentBar = btn.dataset.accent === '1';
+        updateUI();
+      });
+    });
+    titleInput.addEventListener('input', updateUI);
+
+    const close = () => {
+      document.removeEventListener('keydown', onKey, true);
+      if (overlay.parentNode) overlay.remove();
+      if (opts.onClose) opts.onClose();
+    };
+    const submit = () => {
+      const payload = {
+        title: titleInput.value.trim(),
+        bgColor: selectedBg,
+        hasAccentBar,
+      };
+      close();
+      opts.onApply(payload);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      } else if (e.key === 'Enter' && e.target === titleInput) {
+        e.preventDefault();
+        submit();
+      }
+    };
+    document.addEventListener('keydown', onKey, true);
+    overlay.querySelector('[data-close]').addEventListener('click', close);
+    overlay.querySelector('[data-apply]').addEventListener('click', submit);
+    const unwrapBtn = overlay.querySelector('[data-unwrap]');
+    if (unwrapBtn && opts.onUnwrap) {
+      unwrapBtn.addEventListener('click', () => {
+        close();
+        opts.onUnwrap();
+      });
+    }
+    overlay.addEventListener('mousedown', (e) => {
+      if (e.target === overlay) close();
+    });
+    setTimeout(() => titleInput.focus(), 0);
+  }
+
   // =========================================================================
   // Main Unified Editor Instance Factory
   // =========================================================================
@@ -810,6 +1287,7 @@
           <button type="button" class="yp-tb-btn is-icon" data-yp-link title="링크 넣기 (Ctrl+K)" aria-label="링크 넣기">${svgIcon('link')}</button>
           <button type="button" class="yp-tb-btn is-icon" data-yp-image title="이미지 삽입" aria-label="이미지 삽입">${svgIcon('image-plus')}</button>
           <button type="button" class="yp-tb-btn is-icon" data-yp-table title="표 삽입/편집" aria-label="표 삽입/편집">${svgIcon('table')}</button>
+          <button type="button" class="yp-tb-btn is-icon" data-yp-card title="카드 박스 삽입/편집" aria-label="카드 박스 삽입/편집">${svgIcon('card-box')}</button>
           <span class="yp-tb-sep" role="separator" aria-orientation="vertical"></span>
           <button type="button" class="yp-tb-btn" data-yp-html title="HTML로 내보내기">${svgIcon('file-code')}<span>HTML</span></button>
           <button type="button" class="yp-tb-btn" data-yp-pdf title="PDF로 내보내기">${svgIcon('file-output')}<span>PDF</span></button>
@@ -887,6 +1365,13 @@
           <span class="yp-format-item-label">모두 선택</span>
           <span class="yp-format-item-shortcut">Ctrl+A</span>
         </button>
+        <div data-yp-ctx-card-wrap hidden>
+          <hr class="yp-format-sep" aria-hidden="true">
+          <button type="button" class="yp-format-item" data-yp-ctx-action="editCard">
+            ${svgIcon('card-box')}
+            <span class="yp-format-item-label">카드 박스 편집</span>
+          </button>
+        </div>
       </div>`;
 
     document.body.appendChild(dialog);
@@ -977,6 +1462,11 @@
     const openContextMenu = (x, y) => {
       setFormatMenuOpen(false);
       syncCtxQuickStates();
+      const cardWrap = ctxMenu.querySelector('[data-yp-ctx-card-wrap]');
+      if (cardWrap) {
+        const inCard = ctxRange ? closestInCanvas(ctxRange.commonAncestorContainer, '.yp-card-box') : null;
+        cardWrap.hidden = !inCard;
+      }
       ctxMenu.hidden = false;
       ctxMenu.style.left = '0px';
       ctxMenu.style.top = '0px';
@@ -994,6 +1484,7 @@
       if (range && canvas.contains(range.commonAncestorContainer)) {
         sel.removeAllRanges();
         sel.addRange(range);
+        savedRange = range.cloneRange();
         return true;
       }
       return false;
@@ -1006,6 +1497,7 @@
         document.execCommand('styleWithCSS', false, true);
       } catch (_e) {}
       document.execCommand('foreColor', false, color);
+      syncCanvasContrast(canvas);
       isDirty = true;
       saveSelection();
       updateStats();
@@ -1058,6 +1550,7 @@
         sel.removeAllRanges();
         sel.addRange(docFrag);
       }
+      syncCanvasContrast(canvas);
       isDirty = true;
       saveSelection();
       updateStats();
@@ -1074,6 +1567,7 @@
       if (!ok) {
         try { document.execCommand('backColor', false, color); } catch (_e) {}
       }
+      syncCanvasContrast(canvas);
       isDirty = true;
       saveSelection();
       updateStats();
@@ -1118,6 +1612,7 @@
         sel.removeAllRanges();
         sel.addRange(docFrag);
       }
+      syncCanvasContrast(canvas);
       isDirty = true;
       saveSelection();
       updateStats();
@@ -1148,9 +1643,20 @@
       });
     };
 
+    let contrastTimer = null;
+    const scheduleContrastSync = () => {
+      if (contrastTimer) clearTimeout(contrastTimer);
+      contrastTimer = setTimeout(() => {
+        contrastTimer = null;
+        if (dialog.open) syncCanvasContrast(canvas);
+      }, 60);
+    };
+
     const getCleanHtml = () => {
       syncCheckboxes();
-      return canvas.innerHTML;
+      const clone = canvas.cloneNode(true);
+      stripAutoContrastAttrs(clone);
+      return clone.innerHTML;
     };
 
     const getState = () => ({
@@ -1162,10 +1668,17 @@
     });
 
     // Formatting commands (exact mapping of screenshot menu)
-    const applyCommand = (cmd) => {
-      restoreSelection();
+    const applyCommand = (cmd, explicitRange) => {
+      if (explicitRange) {
+        if (!restoreRange(explicitRange)) {
+          restoreSelection();
+        }
+      } else {
+        restoreSelection();
+      }
+      const useCss = cmd !== 'bold' && cmd !== 'italic' && cmd !== 'strike';
       try {
-        document.execCommand('styleWithCSS', false, true);
+        document.execCommand('styleWithCSS', false, useCss);
       } catch (_e) {}
 
       if (cmd === 'h1' || cmd === 'h2' || cmd === 'h3' || cmd === 'h4') {
@@ -1276,6 +1789,131 @@
             existingTable.parentNode.replaceChild(wrap.firstElementChild, existingTable);
           } else {
             document.execCommand('insertHTML', false, tableHtml + '<p><br></p>');
+          }
+          isDirty = true;
+          saveSelection();
+          updateStats();
+        },
+      });
+    };
+
+    const handleOpenCardBox = (explicitCard) => {
+      saveSelection();
+      const sel = window.getSelection();
+      const existingCard = explicitCard || (sel && sel.anchorNode ? closestInCanvas(sel.anchorNode, '.yp-card-box') : null);
+      const existingTitleEl = existingCard ? existingCard.querySelector(':scope > .yp-card-title') : null;
+      const initialBg = existingCard
+        ? (existingCard.dataset.ypCardColor || existingCard.style.backgroundColor || CARD_BOX_PRESETS[0].bg)
+        : CARD_BOX_PRESETS[0].bg;
+      const initialAccent = existingCard ? existingCard.dataset.ypCardAccent === '1' : false;
+
+      submodalOpen = true;
+      openCardBoxModal({
+        host: dialog,
+        isEdit: Boolean(existingCard),
+        title: existingTitleEl ? (existingTitleEl.textContent || '').trim() : '',
+        bgColor: initialBg,
+        hasAccentBar: initialAccent,
+        onClose: () => {
+          submodalOpen = false;
+        },
+        onUnwrap: () => {
+          if (existingCard && existingCard.parentNode) {
+            const frag = document.createDocumentFragment();
+            while (existingCard.firstChild) {
+              const child = existingCard.firstChild;
+              if (child.nodeType === 1 && child.classList && child.classList.contains('yp-card-title')) {
+                const p = document.createElement('p');
+                p.innerHTML = `<strong>${escapeHtml(child.textContent || '')}</strong>`;
+                frag.appendChild(p);
+                existingCard.removeChild(child);
+              } else {
+                frag.appendChild(child);
+              }
+            }
+            existingCard.parentNode.replaceChild(frag, existingCard);
+            syncCanvasContrast(canvas);
+            isDirty = true;
+            updateStats();
+          }
+        },
+        onApply: ({ title, bgColor, hasAccentBar }) => {
+          if (existingCard) {
+            applyCardBoxStyles(existingCard, bgColor, hasAccentBar);
+            const curTitleEl = existingCard.querySelector(':scope > .yp-card-title');
+            if (title) {
+              if (curTitleEl) {
+                curTitleEl.textContent = title;
+              } else {
+                const tEl = document.createElement('div');
+                tEl.className = 'yp-card-title';
+                tEl.style.fontWeight = '700';
+                tEl.style.marginBottom = '6px';
+                tEl.textContent = title;
+                existingCard.insertBefore(tEl, existingCard.firstChild);
+              }
+            } else if (curTitleEl) {
+              curTitleEl.remove();
+            }
+            syncCanvasContrast(canvas);
+            isDirty = true;
+            saveSelection();
+            updateStats();
+            return;
+          }
+
+          restoreSelection();
+          const card = document.createElement('div');
+          applyCardBoxStyles(card, bgColor, hasAccentBar);
+          if (title) {
+            const tEl = document.createElement('div');
+            tEl.className = 'yp-card-title';
+            tEl.style.fontWeight = '700';
+            tEl.style.marginBottom = '6px';
+            tEl.textContent = title;
+            card.appendChild(tEl);
+          }
+          const bodyP = document.createElement('p');
+          bodyP.innerHTML = '<br>';
+          card.appendChild(bodyP);
+
+          const trailingP = document.createElement('p');
+          trailingP.innerHTML = '<br>';
+
+          // Insert cleanly at caret/selection
+          const curSel = window.getSelection();
+          const selectedTxt = curSel ? curSel.toString().trim() : '';
+          if (selectedTxt) {
+            bodyP.textContent = selectedTxt;
+          }
+          if (curSel && curSel.rangeCount && canvas.contains(curSel.getRangeAt(0).commonAncestorContainer)) {
+            const range = curSel.getRangeAt(0);
+            range.deleteContents();
+            const anchorBlock = closestInCanvas(range.startContainer, 'p,div,h1,h2,h3,h4,blockquote,li');
+            if (anchorBlock && anchorBlock.parentNode === canvas) {
+              if (!(anchorBlock.textContent || '').trim() && !anchorBlock.querySelector('img,table')) {
+                anchorBlock.replaceWith(card, trailingP);
+              } else {
+                anchorBlock.after(card, trailingP);
+              }
+            } else {
+              range.insertNode(trailingP);
+              range.insertNode(card);
+            }
+          } else {
+            canvas.appendChild(card);
+            canvas.appendChild(trailingP);
+          }
+
+          syncCanvasContrast(canvas);
+          moveCaretToStart(bodyP);
+          if (selectedTxt) {
+            const s = window.getSelection();
+            const r = document.createRange();
+            r.selectNodeContents(bodyP);
+            r.collapse(false);
+            s.removeAllRanges();
+            s.addRange(r);
           }
           isDirty = true;
           saveSelection();
@@ -1408,6 +2046,12 @@
       handleOpenTable();
     });
 
+    dialog.querySelector('[data-yp-card]').addEventListener('click', (e) => {
+      e.preventDefault();
+      setFormatMenuOpen(false);
+      handleOpenCardBox();
+    });
+
     dialog.querySelector('[data-yp-html]').addEventListener('click', (e) => {
       e.preventDefault();
       setFormatMenuOpen(false);
@@ -1524,10 +2168,9 @@
       if (fmtBtn) {
         e.preventDefault();
         const cmd = fmtBtn.dataset.ypCtxFmt;
+        const targetRange = ctxRange ? ctxRange.cloneRange() : null;
         hideContextMenu();
-        if (restoreRange(ctxRange)) {
-          applyCommand(cmd);
-        }
+        applyCommand(cmd, targetRange);
         return;
       }
 
@@ -1590,6 +2233,9 @@
         sel.removeAllRanges();
         sel.addRange(range);
         saveSelection();
+      } else if (action === 'editCard') {
+        const card = ctxRange ? closestInCanvas(ctxRange.commonAncestorContainer, '.yp-card-box') : null;
+        if (card) handleOpenCardBox(card);
       }
     });
 
@@ -1633,6 +2279,7 @@
     canvas.addEventListener('input', () => {
       isDirty = true;
       updateStats();
+      scheduleContrastSync();
       // Auto-convert "[]" at line start into checkbox (keeps Memo convenience)
       const sel = window.getSelection();
       if (sel && sel.rangeCount && sel.anchorNode && sel.anchorNode.nodeType === 3) {
@@ -1673,6 +2320,8 @@
       if (imageFiles.length > 0) {
         e.preventDefault();
         await insertImageFiles(imageFiles);
+      } else {
+        scheduleContrastSync();
       }
     });
 
@@ -1730,22 +2379,23 @@
       }
 
       if (ctrl && !e.shiftKey && !e.altKey) {
-        if (key === 's') {
+        const code = e.code || '';
+        if (key === 's' || code === 'KeyS') {
           e.preventDefault();
           handleSave(false);
           return;
         }
         if (document.activeElement === titleEl) return;
-        if (key === '1') { e.preventDefault(); applyCommand('h1'); return; }
-        if (key === '2') { e.preventDefault(); applyCommand('h2'); return; }
-        if (key === '3') { e.preventDefault(); applyCommand('h3'); return; }
-        if (key === '4') { e.preventDefault(); applyCommand('h4'); return; }
-        if (key === '5') { e.preventDefault(); applyCommand('strike'); return; }
-        if (key === 'b') { e.preventDefault(); applyCommand('bold'); return; }
-        if (key === 'i') { e.preventDefault(); applyCommand('italic'); return; }
-        if (key === 'k') { e.preventDefault(); handleOpenLink(); return; }
-        if (e.key === ']') { e.preventDefault(); applyCommand('indent'); return; }
-        if (e.key === '[') { e.preventDefault(); applyCommand('outdent'); return; }
+        if (key === '1' || code === 'Digit1') { e.preventDefault(); applyCommand('h1'); return; }
+        if (key === '2' || code === 'Digit2') { e.preventDefault(); applyCommand('h2'); return; }
+        if (key === '3' || code === 'Digit3') { e.preventDefault(); applyCommand('h3'); return; }
+        if (key === '4' || code === 'Digit4') { e.preventDefault(); applyCommand('h4'); return; }
+        if (key === '5' || code === 'Digit5') { e.preventDefault(); applyCommand('strike'); return; }
+        if (key === 'b' || code === 'KeyB') { e.preventDefault(); applyCommand('bold'); return; }
+        if (key === 'i' || code === 'KeyI') { e.preventDefault(); applyCommand('italic'); return; }
+        if (key === 'k' || code === 'KeyK') { e.preventDefault(); handleOpenLink(); return; }
+        if (e.key === ']' || code === 'BracketRight') { e.preventDefault(); applyCommand('indent'); return; }
+        if (e.key === '[' || code === 'BracketLeft') { e.preventDefault(); applyCommand('outdent'); return; }
       }
     });
 
@@ -1765,6 +2415,18 @@
         return;
       }
       if (e.key === 'Enter' && !e.shiftKey) {
+        const sel = window.getSelection();
+        const cardTitle = sel && sel.anchorNode ? closestInCanvas(sel.anchorNode, '.yp-card-title') : null;
+        if (cardTitle) {
+          e.preventDefault();
+          const nextP = document.createElement('p');
+          nextP.innerHTML = '<br>';
+          cardTitle.after(nextP);
+          moveCaretToStart(nextP);
+          isDirty = true;
+          updateStats();
+          return;
+        }
         if (handleTaskEnter(e)) {
           isDirty = true;
           updateStats();
