@@ -479,6 +479,9 @@
 .yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="color: rgb(29, 78, 216)"] {
   color: #60a5fa !important;
 }
+.yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="color: #111827"],
+.yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="color:#111827"],
+.yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="color: rgb(17, 24, 39)"],
 .yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="color: #000"],
 .yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="color:#000"],
 .yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="color: #333"],
@@ -490,6 +493,31 @@
 .yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="color: rgb(0, 0, 0)"],
 .yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="color: rgb(51, 51, 51)"] {
   color: var(--yp-canvas-text) !important;
+}
+.yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="color: #7c3aed"],
+.yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="color:#7c3aed"],
+.yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="color: rgb(124, 58, 237)"] {
+  color: #a78bfa !important;
+}
+/* Dark theme readability guard for pastel highlighter backgrounds */
+.yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="background-color: rgb(254, 240, 138)"],
+.yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="background-color: #fef08a"],
+.yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="background-color: rgb(187, 247, 208)"],
+.yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="background-color: #bbf7d0"],
+.yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="background-color: rgb(186, 230, 253)"],
+.yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="background-color: #bae6fd"],
+.yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="background-color: rgb(251, 207, 232)"],
+.yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="background-color: #fbcfe8"],
+.yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="background-color: rgb(254, 215, 170)"],
+.yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="background-color: #fed7aa"],
+.yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="background-color: rgb(221, 214, 254)"],
+.yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="background-color: #ddd6fe"],
+.yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="background-color: rgb(153, 246, 228)"],
+.yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="background-color: #99f6e4"],
+.yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="background-color: rgb(226, 232, 240)"],
+.yp-editor-dialog[data-yp-theme="dark"] .yp-editor-canvas [style*="background-color: #e2e8f0"] {
+  color: #0f172a !important;
+  border-radius: 2px;
 }
 .yp-editor-canvas p {
   margin: 0.45em 0;
@@ -946,6 +974,134 @@
   transform-origin: center center;
   will-change: transform;
   -webkit-user-drag: none;
+}
+
+/* Right-click Context Menu (Text Color + Standard Edit Actions) */
+.yp-context-menu {
+  position: fixed;
+  z-index: 2147483200;
+  width: 246px;
+  padding: 6px 0;
+  border-radius: 8px;
+  border: 1px solid var(--yp-border);
+  background: var(--yp-bg-panel);
+  color: var(--yp-text-primary);
+  box-shadow: var(--yp-menu-shadow);
+  font-family: var(--yp-font-sans);
+  user-select: none;
+  box-sizing: border-box;
+}
+.yp-context-menu[hidden] {
+  display: none !important;
+}
+.yp-ctx-color-section {
+  padding: 4px 12px 6px;
+}
+.yp-ctx-color-section + .yp-ctx-color-section {
+  padding-top: 6px;
+}
+.yp-ctx-quick-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  padding: 3px 12px 4px;
+}
+.yp-ctx-quick-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid var(--yp-border-subtle);
+  background: transparent;
+  color: var(--yp-text-primary);
+  font-family: var(--yp-font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 0.1s, border-color 0.1s, color 0.1s;
+}
+.yp-ctx-quick-btn svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  color: var(--yp-text-muted);
+}
+.yp-ctx-quick-btn:hover,
+.yp-ctx-quick-btn:focus-visible {
+  background: var(--yp-bg-hover);
+}
+.yp-ctx-quick-btn.is-active {
+  border-color: var(--yp-accent);
+  background: var(--yp-accent-soft);
+  color: var(--yp-accent);
+}
+.yp-ctx-quick-btn.is-active svg {
+  color: var(--yp-accent);
+}
+.yp-ctx-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--yp-text-muted);
+}
+.yp-ctx-reset-btn {
+  padding: 2px 6px;
+  border: 1px solid var(--yp-border-subtle);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--yp-text-secondary);
+  font-family: var(--yp-font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  line-height: 1.2;
+}
+.yp-ctx-reset-btn:hover,
+.yp-ctx-reset-btn:focus-visible {
+  background: var(--yp-bg-hover);
+  color: var(--yp-text-primary);
+  outline: none;
+}
+.yp-ctx-swatches {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 5px;
+  align-items: center;
+}
+.yp-ctx-swatch {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  transition: transform 0.1s, border-color 0.1s;
+}
+.yp-ctx-swatch:hover,
+.yp-ctx-swatch:focus-visible {
+  transform: scale(1.16);
+  border-color: var(--yp-accent);
+  outline: none;
+}
+.yp-ctx-swatch.is-custom {
+  color: var(--yp-text-secondary);
+  background: var(--yp-bg-input);
+}
+.yp-ctx-swatch.is-custom svg {
+  width: 12px;
+  height: 12px;
 }
 
 /* Narrow viewports */

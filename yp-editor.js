@@ -37,6 +37,11 @@
     'align-left': '<line x1="21" x2="3" y1="6" y2="6"/><line x1="15" x2="3" y1="12" y2="12"/><line x1="17" x2="3" y1="18" y2="18"/>',
     'align-center': '<line x1="21" x2="3" y1="6" y2="6"/><line x1="17" x2="7" y1="12" y2="12"/><line x1="19" x2="5" y1="18" y2="18"/>',
     'align-right': '<line x1="21" x2="3" y1="6" y2="6"/><line x1="21" x2="9" y1="12" y2="12"/><line x1="21" x2="7" y1="18" y2="18"/>',
+    'palette': '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
+    'scissors': '<circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/>',
+    'copy': '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+    'clipboard': '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
+    'check-all': '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="m8 12 3 3 5-6"/>',
   };
 
   function svgIcon(name, cls) {
@@ -65,6 +70,28 @@
       { cmd: 'italic', label: '기울임', shortcut: 'Ctrl+I', icon: 'italic' },
       { cmd: 'strike', label: '취소선', shortcut: 'Ctrl+5', icon: 'strike' },
     ],
+  ];
+
+  const TEXT_COLOR_SWATCHES = [
+    { color: '#111827', label: '검정' },
+    { color: '#dc2626', label: '빨강' },
+    { color: '#ea580c', label: '주황' },
+    { color: '#ca8a04', label: '노랑' },
+    { color: '#16a34a', label: '초록' },
+    { color: '#2563eb', label: '파랑' },
+    { color: '#7c3aed', label: '보라' },
+    { color: '#64748b', label: '회색' },
+  ];
+
+  const HIGHLIGHT_COLOR_SWATCHES = [
+    { color: '#fef08a', label: '노랑' },
+    { color: '#bbf7d0', label: '연두' },
+    { color: '#bae6fd', label: '하늘' },
+    { color: '#fbcfe8', label: '분홍' },
+    { color: '#fed7aa', label: '주황' },
+    { color: '#ddd6fe', label: '보라' },
+    { color: '#99f6e4', label: '민트' },
+    { color: '#e2e8f0', label: '회색' },
   ];
 
   // =========================================================================
@@ -804,6 +831,62 @@
             <span data-yp-stats>0자</span>
           </div>
         </footer>
+      </div>
+      <div class="yp-context-menu" data-yp-ctx-menu role="menu" aria-label="편집 메뉴" hidden>
+        <div class="yp-ctx-color-section">
+          <div class="yp-ctx-section-head">
+            <span>글자 색상</span>
+            <button type="button" class="yp-ctx-reset-btn" data-yp-ctx-color-reset title="기본 색상으로 되돌리기">기본색</button>
+          </div>
+          <div class="yp-ctx-swatches">
+            ${TEXT_COLOR_SWATCHES.map(
+              (s) => `<button type="button" class="yp-ctx-swatch" data-yp-ctx-color="${s.color}" style="background:${s.color};" title="${s.label}" aria-label="글자 색상 ${s.label}"></button>`
+            ).join('')}
+            <button type="button" class="yp-ctx-swatch is-custom" data-yp-ctx-color-custom title="직접 색상 선택" aria-label="직접 색상 선택">${svgIcon('palette')}</button>
+          </div>
+          <input type="color" data-yp-ctx-color-input value="#2563eb" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;" tabindex="-1" aria-hidden="true">
+        </div>
+        <div class="yp-ctx-color-section">
+          <div class="yp-ctx-section-head">
+            <span>배경색 (형광펜)</span>
+            <button type="button" class="yp-ctx-reset-btn" data-yp-ctx-bg-reset title="형광펜 제거">없음</button>
+          </div>
+          <div class="yp-ctx-swatches">
+            ${HIGHLIGHT_COLOR_SWATCHES.map(
+              (s) => `<button type="button" class="yp-ctx-swatch" data-yp-ctx-bg="${s.color}" style="background:${s.color};" title="형광펜 ${s.label}" aria-label="배경색 ${s.label}"></button>`
+            ).join('')}
+            <button type="button" class="yp-ctx-swatch is-custom" data-yp-ctx-bg-custom title="직접 배경색 선택" aria-label="직접 배경색 선택">${svgIcon('palette')}</button>
+          </div>
+          <input type="color" data-yp-ctx-bg-input value="#fef08a" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;" tabindex="-1" aria-hidden="true">
+        </div>
+        <hr class="yp-format-sep" aria-hidden="true">
+        <div class="yp-ctx-quick-row" role="group" aria-label="빠른 서식">
+          <button type="button" class="yp-ctx-quick-btn" data-yp-ctx-fmt="bold" title="굵게 (Ctrl+B)">${svgIcon('bold')}<span>굵게</span></button>
+          <button type="button" class="yp-ctx-quick-btn" data-yp-ctx-fmt="italic" title="기울임 (Ctrl+I)">${svgIcon('italic')}<span>기울임</span></button>
+          <button type="button" class="yp-ctx-quick-btn" data-yp-ctx-fmt="strike" title="취소선 (Ctrl+5)">${svgIcon('strike')}<span>취소선</span></button>
+        </div>
+        <hr class="yp-format-sep" aria-hidden="true">
+        <button type="button" class="yp-format-item" data-yp-ctx-action="cut">
+          ${svgIcon('scissors')}
+          <span class="yp-format-item-label">잘라내기</span>
+          <span class="yp-format-item-shortcut">Ctrl+X</span>
+        </button>
+        <button type="button" class="yp-format-item" data-yp-ctx-action="copy">
+          ${svgIcon('copy')}
+          <span class="yp-format-item-label">복사</span>
+          <span class="yp-format-item-shortcut">Ctrl+C</span>
+        </button>
+        <button type="button" class="yp-format-item" data-yp-ctx-action="paste">
+          ${svgIcon('clipboard')}
+          <span class="yp-format-item-label">붙여넣기</span>
+          <span class="yp-format-item-shortcut">Ctrl+V</span>
+        </button>
+        <hr class="yp-format-sep" aria-hidden="true">
+        <button type="button" class="yp-format-item" data-yp-ctx-action="selectAll">
+          ${svgIcon('check-all')}
+          <span class="yp-format-item-label">모두 선택</span>
+          <span class="yp-format-item-shortcut">Ctrl+A</span>
+        </button>
       </div>`;
 
     document.body.appendChild(dialog);
@@ -817,8 +900,14 @@
     const imageInput = dialog.querySelector('[data-yp-image-input]');
     const statusMsg = dialog.querySelector('[data-yp-status-msg]');
     const statsEl = dialog.querySelector('[data-yp-stats]');
+    const ctxMenu = dialog.querySelector('[data-yp-ctx-menu]');
+    const ctxColorInput = dialog.querySelector('[data-yp-ctx-color-input]');
+    const ctxBgInput = dialog.querySelector('[data-yp-ctx-bg-input]');
 
     let savedRange = null;
+    let ctxRange = null;
+    let colorPickerRange = null;
+    let bgPickerRange = null;
     let statusTimer = null;
     let submodalOpen = false;
     let isDirty = false;
@@ -868,6 +957,170 @@
     const setFormatMenuOpen = (open) => {
       aaMenu.hidden = !open;
       aaBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+
+    const hideContextMenu = () => {
+      if (ctxMenu) ctxMenu.hidden = true;
+    };
+
+    const syncCtxQuickStates = () => {
+      const map = { bold: 'bold', italic: 'italic', strike: 'strikeThrough' };
+      ctxMenu.querySelectorAll('[data-yp-ctx-fmt]').forEach((btn) => {
+        const key = btn.dataset.ypCtxFmt;
+        let active = false;
+        try { active = document.queryCommandState(map[key]); } catch (_e) {}
+        btn.classList.toggle('is-active', Boolean(active));
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    };
+
+    const openContextMenu = (x, y) => {
+      setFormatMenuOpen(false);
+      syncCtxQuickStates();
+      ctxMenu.hidden = false;
+      ctxMenu.style.left = '0px';
+      ctxMenu.style.top = '0px';
+      const rect = ctxMenu.getBoundingClientRect();
+      const pad = 8;
+      const left = Math.max(pad, Math.min(x, window.innerWidth - rect.width - pad));
+      const top = Math.max(pad, Math.min(y, window.innerHeight - rect.height - pad));
+      ctxMenu.style.left = `${left}px`;
+      ctxMenu.style.top = `${top}px`;
+    };
+
+    const restoreRange = (range) => {
+      canvas.focus({ preventScroll: true });
+      const sel = window.getSelection();
+      if (range && canvas.contains(range.commonAncestorContainer)) {
+        sel.removeAllRanges();
+        sel.addRange(range);
+        return true;
+      }
+      return false;
+    };
+
+    const applyTextColor = (color, targetRange) => {
+      const r = targetRange || ctxRange || savedRange;
+      if (!restoreRange(r)) return;
+      try {
+        document.execCommand('styleWithCSS', false, true);
+      } catch (_e) {}
+      document.execCommand('foreColor', false, color);
+      isDirty = true;
+      saveSelection();
+      updateStats();
+    };
+
+    const resetTextColor = (targetRange) => {
+      const r = targetRange || ctxRange || savedRange;
+      if (!restoreRange(r)) return;
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount) return;
+      const activeRange = sel.getRangeAt(0);
+      const docFrag = activeRange.cloneRange();
+
+      // Remove inline color styling on any element fully contained in or wrapping selection
+      let container = activeRange.commonAncestorContainer;
+      if (container.nodeType === 3) container = container.parentElement;
+      let cleared = false;
+
+      if (container && canvas.contains(container)) {
+        const nodes = [];
+        const walker = document.createTreeWalker(container, NodeFilter.SHOW_ELEMENT);
+        let cur = walker.currentNode;
+        while (cur) {
+          if (cur !== canvas && activeRange.intersectsNode(cur)) {
+            nodes.push(cur);
+          }
+          cur = walker.nextNode();
+        }
+        nodes.forEach((el) => {
+          if (el.tagName === 'FONT' && el.hasAttribute('color')) {
+            el.removeAttribute('color');
+            cleared = true;
+          }
+          if (el.style && el.style.color) {
+            el.style.color = '';
+            cleared = true;
+          }
+        });
+      }
+
+      // If selection is strictly inside a single colored inline node (partial selection),
+      // override cleanly with theme-adaptive default color via foreColor
+      if (!cleared) {
+        try {
+          document.execCommand('styleWithCSS', false, true);
+        } catch (_e) {}
+        document.execCommand('foreColor', false, 'inherit');
+      } else {
+        // Restore exact selection range and keep empty spans tidy
+        sel.removeAllRanges();
+        sel.addRange(docFrag);
+      }
+      isDirty = true;
+      saveSelection();
+      updateStats();
+    };
+
+    const applyHighlightColor = (color, targetRange) => {
+      const r = targetRange || ctxRange || savedRange;
+      if (!restoreRange(r)) return;
+      try {
+        document.execCommand('styleWithCSS', false, true);
+      } catch (_e) {}
+      let ok = false;
+      try { ok = document.execCommand('hiliteColor', false, color); } catch (_e) {}
+      if (!ok) {
+        try { document.execCommand('backColor', false, color); } catch (_e) {}
+      }
+      isDirty = true;
+      saveSelection();
+      updateStats();
+    };
+
+    const resetHighlightColor = (targetRange) => {
+      const r = targetRange || ctxRange || savedRange;
+      if (!restoreRange(r)) return;
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount) return;
+      const activeRange = sel.getRangeAt(0);
+      const docFrag = activeRange.cloneRange();
+
+      let container = activeRange.commonAncestorContainer;
+      if (container.nodeType === 3) container = container.parentElement;
+      let cleared = false;
+
+      if (container && canvas.contains(container)) {
+        const nodes = [];
+        const walker = document.createTreeWalker(container, NodeFilter.SHOW_ELEMENT);
+        let cur = walker.currentNode;
+        while (cur) {
+          if (cur !== canvas && activeRange.intersectsNode(cur)) {
+            nodes.push(cur);
+          }
+          cur = walker.nextNode();
+        }
+        nodes.forEach((el) => {
+          if (el.style && el.style.backgroundColor) {
+            el.style.backgroundColor = '';
+            cleared = true;
+          }
+        });
+      }
+
+      if (!cleared) {
+        try {
+          document.execCommand('styleWithCSS', false, true);
+        } catch (_e) {}
+        try { document.execCommand('hiliteColor', false, 'transparent'); } catch (_e) {}
+      } else {
+        sel.removeAllRanges();
+        sel.addRange(docFrag);
+      }
+      isDirty = true;
+      saveSelection();
+      updateStats();
     };
 
     const closestInCanvas = (node, selector) => {
@@ -1102,6 +1355,7 @@
 
     const closeDialog = (invokeOnClose) => {
       setFormatMenuOpen(false);
+      hideContextMenu();
       if (dialog.open) dialog.close();
       if (invokeOnClose && typeof opts.onClose === 'function') {
         opts.onClose(getState());
@@ -1179,11 +1433,188 @@
       delBtn.addEventListener('click', () => opts.onDelete(getState()));
     }
 
-    // Close AA dropdown when clicking outside
+    // Close AA dropdown / context menu when clicking outside
     dialog.addEventListener('mousedown', (e) => {
       if (!aaMenu.hidden && !e.target.closest('.yp-format-wrap')) {
         setFormatMenuOpen(false);
       }
+      if (!ctxMenu.hidden && !e.target.closest('.yp-context-menu')) {
+        hideContextMenu();
+      }
+    });
+
+    canvasWrap.addEventListener('scroll', () => {
+      if (!ctxMenu.hidden) hideContextMenu();
+    });
+
+    // Right-click context menu when text is selected inside the editor
+    canvas.addEventListener('contextmenu', (e) => {
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount || sel.isCollapsed) {
+        hideContextMenu();
+        return; // keep native menu when nothing is selected
+      }
+      const range = sel.getRangeAt(0);
+      if (!canvas.contains(range.commonAncestorContainer) || !sel.toString().length) {
+        hideContextMenu();
+        return;
+      }
+      e.preventDefault();
+      ctxRange = range.cloneRange();
+      savedRange = ctxRange.cloneRange();
+      openContextMenu(e.clientX, e.clientY);
+    });
+
+    ctxMenu.addEventListener('mousedown', (e) => {
+      if (e.target.closest('button')) {
+        e.preventDefault();
+      }
+    });
+
+    ctxMenu.addEventListener('click', async (e) => {
+      const colorBtn = e.target.closest('[data-yp-ctx-color]');
+      if (colorBtn) {
+        e.preventDefault();
+        const color = colorBtn.dataset.ypCtxColor;
+        hideContextMenu();
+        applyTextColor(color, ctxRange);
+        return;
+      }
+
+      if (e.target.closest('[data-yp-ctx-color-reset]')) {
+        e.preventDefault();
+        hideContextMenu();
+        resetTextColor(ctxRange);
+        return;
+      }
+
+      if (e.target.closest('[data-yp-ctx-color-custom]')) {
+        e.preventDefault();
+        colorPickerRange = ctxRange ? ctxRange.cloneRange() : (savedRange ? savedRange.cloneRange() : null);
+        hideContextMenu();
+        ctxColorInput.click();
+        return;
+      }
+
+      const bgBtn = e.target.closest('[data-yp-ctx-bg]');
+      if (bgBtn) {
+        e.preventDefault();
+        const color = bgBtn.dataset.ypCtxBg;
+        hideContextMenu();
+        applyHighlightColor(color, ctxRange);
+        return;
+      }
+
+      if (e.target.closest('[data-yp-ctx-bg-reset]')) {
+        e.preventDefault();
+        hideContextMenu();
+        resetHighlightColor(ctxRange);
+        return;
+      }
+
+      if (e.target.closest('[data-yp-ctx-bg-custom]')) {
+        e.preventDefault();
+        bgPickerRange = ctxRange ? ctxRange.cloneRange() : (savedRange ? savedRange.cloneRange() : null);
+        hideContextMenu();
+        ctxBgInput.click();
+        return;
+      }
+
+      const fmtBtn = e.target.closest('[data-yp-ctx-fmt]');
+      if (fmtBtn) {
+        e.preventDefault();
+        const cmd = fmtBtn.dataset.ypCtxFmt;
+        hideContextMenu();
+        if (restoreRange(ctxRange)) {
+          applyCommand(cmd);
+        }
+        return;
+      }
+
+      const actionBtn = e.target.closest('[data-yp-ctx-action]');
+      if (!actionBtn) return;
+      e.preventDefault();
+      const action = actionBtn.dataset.ypCtxAction;
+      hideContextMenu();
+
+      if (action === 'cut') {
+        if (!restoreRange(ctxRange)) return;
+        const txt = window.getSelection().toString();
+        let ok = false;
+        try { ok = document.execCommand('cut'); } catch (_e) {}
+        if (!ok && navigator.clipboard && txt) {
+          try {
+            await navigator.clipboard.writeText(txt);
+            const sel = window.getSelection();
+            if (sel.rangeCount) sel.getRangeAt(0).deleteContents();
+          } catch (_e) {
+            flashStatus('Ctrl+X로 잘라내기 하세요.', true);
+            return;
+          }
+        }
+        isDirty = true;
+        updateStats();
+      } else if (action === 'copy') {
+        if (!restoreRange(ctxRange)) return;
+        const txt = window.getSelection().toString();
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(txt);
+          } else {
+            document.execCommand('copy');
+          }
+        } catch (_e) {
+          try { document.execCommand('copy'); } catch (_e2) {}
+        }
+      } else if (action === 'paste') {
+        restoreRange(ctxRange);
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          try {
+            const txt = await navigator.clipboard.readText();
+            if (txt) {
+              document.execCommand('insertText', false, txt);
+              isDirty = true;
+              updateStats();
+            }
+          } catch (_e) {
+            flashStatus('Ctrl+V로 붙여넣기 하세요.');
+          }
+        } else {
+          flashStatus('Ctrl+V로 붙여넣기 하세요.');
+        }
+      } else if (action === 'selectAll') {
+        canvas.focus({ preventScroll: true });
+        const sel = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(canvas);
+        sel.removeAllRanges();
+        sel.addRange(range);
+        saveSelection();
+      }
+    });
+
+    ctxColorInput.addEventListener('input', () => {
+      if (colorPickerRange) {
+        applyTextColor(ctxColorInput.value, colorPickerRange);
+      }
+    });
+    ctxColorInput.addEventListener('change', () => {
+      if (colorPickerRange) {
+        applyTextColor(ctxColorInput.value, colorPickerRange);
+      }
+      colorPickerRange = null;
+    });
+
+    ctxBgInput.addEventListener('input', () => {
+      if (bgPickerRange) {
+        applyHighlightColor(ctxBgInput.value, bgPickerRange);
+      }
+    });
+    ctxBgInput.addEventListener('change', () => {
+      if (bgPickerRange) {
+        applyHighlightColor(ctxBgInput.value, bgPickerRange);
+      }
+      bgPickerRange = null;
     });
 
     // Clicking empty area in canvas wrap focuses canvas
@@ -1284,6 +1715,11 @@
       if (e.key === 'Escape') {
         if (submodalOpen) return;
         e.preventDefault();
+        if (!ctxMenu.hidden) {
+          hideContextMenu();
+          restoreRange(ctxRange);
+          return;
+        }
         if (!aaMenu.hidden) {
           setFormatMenuOpen(false);
           aaBtn.focus();
@@ -1339,6 +1775,10 @@
     dialog.addEventListener('cancel', (e) => {
       e.preventDefault();
       if (submodalOpen) return;
+      if (!ctxMenu.hidden) {
+        hideContextMenu();
+        return;
+      }
       if (!aaMenu.hidden) {
         setFormatMenuOpen(false);
         return;
@@ -1371,7 +1811,11 @@
         canvas.innerHTML = data.html || '';
         isDirty = false;
         savedRange = null;
+        ctxRange = null;
+        colorPickerRange = null;
+        bgPickerRange = null;
         setFormatMenuOpen(false);
+        hideContextMenu();
         dialog.setAttribute('data-yp-theme', getTheme());
         applyThemeToDOM(getTheme());
         flashStatus('');
