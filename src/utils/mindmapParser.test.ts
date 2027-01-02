@@ -15,6 +15,10 @@ import {
   searchNodes,
   expandAncestorsOfNodes,
   setAllCollapsed,
+  analyzeMarkdownStructure,
+  parseMindmapJson,
+  stripFileExtension,
+  collapseNodeSubtreeAndGetParent,
 } from './mindmapParser.ts';
 
 test('parseMarkdownToMindmap extracts root and branches correctly', () => {
@@ -939,6 +943,77 @@ test('getOverdueLeafNodeIds and isOverdueIncompleteLeaf detect only overdue, non
   // Toggling strikethrough on the overdue leaf immediately clears its overdue status
   const resolvedTree = toggleNodeStrikethrough(tree, overdueLeaf.id);
   assert.equal(getOverdueLeafNodeIds(resolvedTree, refDate).size, 0);
+});
+
+test('parseMarkdownToMindmap and analyzeMarkdownStructure fall back to filename when root title is missing or placeholder', () => {
+  const noH1Md = `## 1. 개요
+* 항목 A
+`;
+  const fileBase = stripFileExtension('설계검토_보고서.md');
+  assert.equal(fileBase, '설계검토_보고서');
+
+  const treeNoH1 = parseMarkdownToMindmap(noH1Md, fileBase);
+  assert.equal(treeNoH1.text, '설계검토_보고서');
+  assert.equal(analyzeMarkdownStructure(noH1Md, fileBase).title, '설계검토_보고서');
+
+  const placeholderMd = `# 새 마인드맵
+## 1. 개요
+* 항목 A
+`;
+  const treePlaceholder = parseMarkdownToMindmap(placeholderMd, fileBase);
+  assert.equal(treePlaceholder.text, '설계검토_보고서');
+
+  const explicitMd = `# 실제 문서 제목
+## 1. 개요
+`;
+  const treeExplicit = parseMarkdownToMindmap(explicitMd, fileBase);
+  assert.equal(treeExplicit.text, '실제 문서 제목');
+});
+
+test('parseMindmapJson falls back to filename when root title is missing or placeholder', () => {
+  const fileBase = stripFileExtension('업무흐름.json');
+  const parsed = parseMindmapJson(
+    { markdown: '## 1단계\n* 세부 작업' },
+    fileBase
+  );
+  assert.equal(parsed.documentTitle, '업무흐름');
+  assert.equal(parsed.root.text, '업무흐름');
+  assert.ok(parsed.markdown.startsWith('# 업무흐름'));
+
+  const parsedTree = parseMindmapJson(
+    { root: { id: 'r1', text: '새 마인드맵', children: [] } },
+    fileBase
+  );
+  assert.equal(parsedTree.documentTitle, '업무흐름');
+  assert.equal(parsedTree.root.text, '업무흐름');
+});
+
+test('collapseNodeSubtreeAndGetParent collapses node and descendants and returns parent id', () => {
+  const tree = parseMarkdownToMindmap(`# 루트
+## 상위
+### 하위1
+* 손자1
+* 손자2
+## 다른브랜치
+* 항목
+`);
+  const upper = tree.children[0];
+  const lower = upper.children[0];
+  assert.equal(Boolean(upper.collapsed), false);
+  assert.equal(Boolean(lower.collapsed), false);
+
+  const { updatedRoot, parentId } = collapseNodeSubtreeAndGetParent(tree, upper.id);
+  assert.equal(parentId, tree.id);
+  assert.equal(updatedRoot.children[0].collapsed, true);
+  assert.equal(updatedRoot.children[0].children[0].collapsed, true);
+  // Unrelated branch stays untouched
+  assert.equal(Boolean(updatedRoot.children[1].collapsed), false);
+
+  // Leaf node collapses its non-root parent branch and selects that parent
+  const leaf = lower.children[0];
+  const leafRes = collapseNodeSubtreeAndGetParent(tree, leaf.id);
+  assert.equal(leafRes.parentId, lower.id);
+  assert.equal(leafRes.updatedRoot.children[0].children[0].collapsed, true);
 });
 
 

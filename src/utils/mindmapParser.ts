@@ -191,6 +191,39 @@ export function generateId(): string {
   return 'node_' + Math.random().toString(36).substring(2, 9) + '_' + Date.now().toString(36);
 }
 
+/**
+ * Strip the file extension from a file name (e.g. "계획서.md" -> "계획서").
+ */
+export function stripFileExtension(filename?: string | null): string {
+  if (!filename) return '';
+  return filename.trim().replace(/\.[^/.]+$/, '').trim();
+}
+
+/**
+ * Check whether markdown contains an explicit H1 heading (`# Title`).
+ */
+export function hasExplicitH1Heading(markdown: string): boolean {
+  if (!markdown) return false;
+  return markdown.split('\n').some((line) => /^#\s+.+/.test(line.trim()));
+}
+
+/**
+ * Detect empty or generic placeholder root node titles ("마인드맵", "새 마인드맵", etc.).
+ */
+export function isPlaceholderRootTitle(text?: string | null): boolean {
+  if (!text) return true;
+  const cleaned = text.replace(/^[#\s🧠]+/, '').replace(/\*\*/g, '').trim();
+  return (
+    !cleaned ||
+    cleaned === '마인드맵' ||
+    cleaned === '새 마인드맵' ||
+    cleaned === '새 프로젝트 마인드맵' ||
+    cleaned === '새 노드' ||
+    cleaned === '마인드맵 문서' ||
+    cleaned === '엑셀 마인드맵'
+  );
+}
+
 // Preset color palettes for visual branch differentiation
 export const BRANCH_COLORS = [
   '#2563eb', // Blue
@@ -268,12 +301,16 @@ export function cloneTree(node: MindmapNode): MindmapNode {
  * - H3 (###), H4 (####) as sub-branches
  * - Indented bullet points (* or -) as child leaves and sub-trees
  */
-export function parseMarkdownToMindmap(markdown: string): MindmapNode {
+export function parseMarkdownToMindmap(
+  markdown: string,
+  fallbackRootTitle?: string
+): MindmapNode {
   const lines = markdown.split('\n');
 
+  const cleanFallback = fallbackRootTitle?.trim();
   let root: MindmapNode = {
     id: generateId(),
-    text: '마인드맵',
+    text: cleanFallback || '마인드맵',
     level: 0,
     children: [],
   };
@@ -408,6 +445,9 @@ export function parseMarkdownToMindmap(markdown: string): MindmapNode {
   }
 
   // Ensure root level is 0
+  if (cleanFallback && (!rootAssigned || isPlaceholderRootTitle(root.text))) {
+    root.text = cleanFallback;
+  }
   root.level = 0;
   fixNodeLevels(root, 0);
   recomputeScheduleHierarchy(root);
@@ -1175,6 +1215,57 @@ export function moveOrReorderNode(
 }
 
 /**
+ * Collapse target node and all of its descendants that have children,
+ * returning the updated tree and the target's immediate parent node ID.
+ */
+export function collapseNodeSubtreeAndGetParent(
+  root: MindmapNode,
+  targetId: string
+): { updatedRoot: MindmapNode; parentId: string | null } {
+  const cloned = cloneTree(root);
+  let foundParentNode: MindmapNode | null = null;
+  let foundTarget: MindmapNode | null = null;
+
+  const find = (node: MindmapNode, parent: MindmapNode | null): boolean => {
+    if (node.id === targetId) {
+      foundParentNode = parent;
+      foundTarget = node;
+      return true;
+    }
+    for (const child of node.children) {
+      if (find(child, node)) return true;
+    }
+    return false;
+  };
+
+  find(cloned, null);
+
+  const collapseRecursive = (n: MindmapNode) => {
+    if (n.children.length > 0) {
+      n.collapsed = true;
+      n.children.forEach(collapseRecursive);
+    }
+  };
+
+  const targetNode = foundTarget as MindmapNode | null;
+  const parentNode = foundParentNode as MindmapNode | null;
+
+  if (targetNode && targetNode.children.length > 0 && !targetNode.collapsed) {
+    collapseRecursive(targetNode);
+    return { updatedRoot: cloned, parentId: parentNode ? parentNode.id : null };
+  }
+
+  // If the selected node is a leaf or already collapsed, collapse its non-root parent branch
+  // and select that collapsed parent so Ctrl+Arrow always performs a visible fold immediately.
+  if (parentNode && parentNode.id !== cloned.id) {
+    collapseRecursive(parentNode);
+    return { updatedRoot: cloned, parentId: parentNode.id };
+  }
+
+  return { updatedRoot: cloned, parentId: parentNode ? parentNode.id : null };
+}
+
+/**
  * Returns the ID of the nearest visible ancestor of targetId (or targetId itself if it is currently visible).
  * If targetId is not found in the tree, returns root.id.
  */
@@ -1331,7 +1422,10 @@ export interface MarkdownAnalysisResult {
  * Analyze a .md file's raw markdown content, extracting structural statistics
  * and the parsed MindmapNode hierarchy.
  */
-export function analyzeMarkdownStructure(markdown: string): MarkdownAnalysisResult {
+export function analyzeMarkdownStructure(
+  markdown: string,
+  fallbackTitle?: string
+): MarkdownAnalysisResult {
   const lines = markdown.split('\n');
   let h2Count = 0;
   let h3Count = 0;
@@ -1352,9 +1446,12 @@ export function analyzeMarkdownStructure(markdown: string): MarkdownAnalysisResu
     }
   }
 
-  const root = parseMarkdownToMindmap(markdown);
+  const root = parseMarkdownToMindmap(markdown, fallbackTitle);
   const { total, maxDepth } = countNodes(root);
-  const cleanTitle = root.text.replace(/^[#\s🧠]+/, '').replace(/\*\*/g, '').trim() || '마인드맵';
+  const cleanTitle =
+    root.text.replace(/^[#\s🧠]+/, '').replace(/\*\*/g, '').trim() ||
+    fallbackTitle?.trim() ||
+    '마인드맵';
 
   return {
     title: cleanTitle,
@@ -1812,7 +1909,11 @@ function convertJsonNodeToMindmapNode(raw: any, currentLevel: number = 0): Mindm
  * 2. `StructuredMindmapJson` (`format: 'YPmind-Mindmap-JSON'`): `{ format, title, root: StructuredJsonNode, ... }`
  * 3. Generic MindmapNode JSON: `{ root: MindmapNode }` or direct root node `{ id, text, children }`
  */
-export function parseMindmapJson(rawInput: string | object): ParsedMindmapJsonResult {
+export function parseMindmapJson(
+  rawInput: string | object,
+  fallbackTitle?: string
+): ParsedMindmapJsonResult {
+  const cleanFallback = fallbackTitle?.trim() || '';
   let data: any;
   if (typeof rawInput === 'string') {
     const trimmed = rawInput.trim();
@@ -1834,11 +1935,22 @@ export function parseMindmapJson(rawInput: string | object): ParsedMindmapJsonRe
 
   // Format 1: .last_mindmap.json format with a markdown string
   if (typeof data.markdown === 'string' && data.markdown.trim()) {
-    const parsedRoot = parseMarkdownToMindmap(data.markdown);
-    const documentTitle =
+    const parsedRoot = parseMarkdownToMindmap(data.markdown, cleanFallback || undefined);
+    const rawDocTitle =
       (typeof data.documentTitle === 'string' && data.documentTitle.trim()) ||
       (typeof data.title === 'string' && data.title.trim()) ||
-      (parsedRoot.text ? parsedRoot.text.replace(/^[#\s🧠]+/, '').trim() : '마인드맵');
+      '';
+    const rootClean = parsedRoot.text ? parsedRoot.text.replace(/^[#\s🧠]+/, '').trim() : '';
+    const documentTitle =
+      (!isPlaceholderRootTitle(rawDocTitle) ? rawDocTitle : '') ||
+      (!isPlaceholderRootTitle(rootClean) ? rootClean : '') ||
+      cleanFallback ||
+      rawDocTitle ||
+      rootClean ||
+      '마인드맵';
+    if (cleanFallback && isPlaceholderRootTitle(parsedRoot.text)) {
+      parsedRoot.text = cleanFallback;
+    }
     const imageStore =
       data.imageStore && typeof data.imageStore === 'object'
         ? (data.imageStore as Record<string, string>)
@@ -1851,7 +1963,10 @@ export function parseMindmapJson(rawInput: string | object): ParsedMindmapJsonRe
 
     return {
       root: parsedRoot,
-      markdown: data.markdown,
+      markdown:
+        cleanFallback && !hasExplicitH1Heading(data.markdown)
+          ? exportMindmapToMarkdown(parsedRoot)
+          : data.markdown,
       documentTitle,
       title: documentTitle,
       formatType: 'last_mindmap',
@@ -1865,12 +1980,23 @@ export function parseMindmapJson(rawInput: string | object): ParsedMindmapJsonRe
   const rootCandidate = data.root || (data.id && (data.text || data.children) ? data : null);
   if (rootCandidate && typeof rootCandidate === 'object') {
     const parsedRoot = convertJsonNodeToMindmapNode(rootCandidate, 0);
+    if (cleanFallback && isPlaceholderRootTitle(parsedRoot.text)) {
+      parsedRoot.text = cleanFallback;
+    }
     recomputeScheduleHierarchy(parsedRoot);
     const generatedMarkdown = exportMindmapToMarkdown(parsedRoot);
-    const documentTitle =
+    const rawDocTitle =
       (typeof data.title === 'string' && data.title.trim()) ||
       (typeof data.documentTitle === 'string' && data.documentTitle.trim()) ||
-      (parsedRoot.text ? parsedRoot.text.replace(/^[#\s🧠]+/, '').trim() : '마인드맵');
+      '';
+    const rootClean = parsedRoot.text ? parsedRoot.text.replace(/^[#\s🧠]+/, '').trim() : '';
+    const documentTitle =
+      (!isPlaceholderRootTitle(rawDocTitle) ? rawDocTitle : '') ||
+      (!isPlaceholderRootTitle(rootClean) ? rootClean : '') ||
+      cleanFallback ||
+      rawDocTitle ||
+      rootClean ||
+      '마인드맵';
     const imageStore =
       data.imageStore && typeof data.imageStore === 'object'
         ? (data.imageStore as Record<string, string>)

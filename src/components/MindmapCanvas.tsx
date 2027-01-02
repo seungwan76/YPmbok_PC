@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'react';
 import {
   MindmapNode,
   DropPosition,
@@ -80,6 +80,11 @@ interface MindmapCanvasProps {
   matchedNodeIds?: Set<string>;
   activeMatchNodeId?: string | null;
   focusNodeRequest?: { id: string; trigger: number } | null;
+  editNodeRequest?: { id: string; trigger: number } | null;
+  zoomAtNodeRequest?: { id: string; delta: 1 | -1; trigger: number } | null;
+  activeTabId?: string;
+  openTabIds?: string[];
+  layoutNodesRef?: React.MutableRefObject<PositionedNode[]>;
 }
 
 function renderHighlightedSegment(text: string, query: string): React.ReactNode {
@@ -668,7 +673,7 @@ const MemoizedNodeCard = React.memo<MindmapNodeCardProps>(
               type="button"
               onClick={() => onStartEditing(node)}
               className="flex items-center space-x-0.5 hover:text-emerald-300 px-1 py-0.5 rounded hover:bg-slate-800"
-              title="내용 수정 (더블클릭/F2)"
+              title="내용 수정 (더블클릭/Ctrl+Enter)"
             >
               <Edit2 className="w-3 h-3 text-emerald-400" />
               <span>수정</span>
@@ -716,6 +721,11 @@ export const MindmapCanvas: React.FC<MindmapCanvasProps> = ({
   matchedNodeIds,
   activeMatchNodeId = null,
   focusNodeRequest = null,
+  editNodeRequest = null,
+  zoomAtNodeRequest = null,
+  activeTabId = 'default',
+  openTabIds,
+  layoutNodesRef,
 }) => {
   const themeConfig = useMemo(() => getThemeConfig(themeId), [themeId]);
   const [todayIso, setTodayIso] = useState<string>(() => getLocalTodayIso());
@@ -1065,11 +1075,14 @@ export const MindmapCanvas: React.FC<MindmapCanvasProps> = ({
         const centerX = bounds.minX + bounds.width / 2;
         const centerY = bounds.minY + bounds.height / 2;
 
-        setZoom(Number(optimalZoom.toFixed(2)));
-        setPan({
+        const nextPan = {
           x: Math.round(containerW / 2 - centerX * optimalZoom),
           y: Math.round(containerH / 2 - centerY * optimalZoom),
-        });
+        };
+        setZoom(Number(optimalZoom.toFixed(2)));
+        livePanRef.current = nextPan;
+        panRef.current = nextPan;
+        setPan(nextPan);
       } else {
         const rootCenterX = rootItem.x + rootItem.width / 2;
         const rootCenterY = rootItem.y + rootItem.height / 2;
@@ -1078,10 +1091,13 @@ export const MindmapCanvas: React.FC<MindmapCanvasProps> = ({
             ? containerW / 2 - rootCenterX
             : 60 - rootItem.x;
         const targetY = containerH / 2 - rootCenterY;
-        setPan({
+        const nextPan = {
           x: Math.round(targetX),
           y: Math.round(targetY),
-        });
+        };
+        livePanRef.current = nextPan;
+        panRef.current = nextPan;
+        setPan(nextPan);
       }
     },
     [bounds, layoutStyle, rootItem, setZoom]
@@ -1117,19 +1133,148 @@ export const MindmapCanvas: React.FC<MindmapCanvasProps> = ({
     const nodeCenterX = matchedItem.x + matchedItem.width / 2;
     const nodeCenterY = matchedItem.y + matchedItem.height / 2;
 
-    setPan({
+    const nextPan = {
       x: Math.round(containerW / 2 - nodeCenterX * zoom),
       y: Math.round(containerH / 2 - nodeCenterY * zoom),
-    });
+    };
+    livePanRef.current = nextPan;
+    panRef.current = nextPan;
+    setPan(nextPan);
   }, [activeMatchNodeId, flatNodes, zoom]);
 
   // Keep newly created child/sibling node visible & focused without changing zoom
   const flatNodesRef = useRef(flatNodes);
   flatNodesRef.current = flatNodes;
+  if (layoutNodesRef) {
+    layoutNodesRef.current = flatNodes;
+  }
   const panRef = useRef(pan);
   panRef.current = pan;
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
+
+  // Per-tab viewport cache (zoom/pan) so switching tabs preserves exact view
+  const tabViewportsRef = useRef<Map<string, { zoom: number; pan: { x: number; y: number } }>>(
+    new Map()
+  );
+  const prevTabIdRef = useRef<string>(activeTabId);
+  const prevRootWorldPosRef = useRef<{ tabId: string; x: number; y: number } | null>(null);
+  const lastAutoLayoutTriggerRef = useRef<number>(autoLayoutTrigger);
+  const skipNextAnchorRef = useRef<boolean>(false);
+
+  // Prune viewport cache for closed tabs to prevent memory leaks
+  useEffect(() => {
+    if (!openTabIds) return;
+    const allowed = new Set(openTabIds);
+    for (const key of Array.from(tabViewportsRef.current.keys())) {
+      if (!allowed.has(key)) {
+        tabViewportsRef.current.delete(key);
+      }
+    }
+  }, [openTabIds]);
+
+  // Save/restore viewport and prune stale measured heights when switching tabs
+  useLayoutEffect(() => {
+    if (prevTabIdRef.current === activeTabId) return;
+    const prevId = prevTabIdRef.current;
+    tabViewportsRef.current.set(prevId, {
+      zoom: zoomRef.current,
+      pan: livePanRef.current,
+    });
+    prevTabIdRef.current = activeTabId;
+    setEditingNodeId(null);
+    setMeasuredHeights({});
+    prevRootWorldPosRef.current = null;
+    skipNextAnchorRef.current = true;
+
+    const saved = tabViewportsRef.current.get(activeTabId);
+    if (saved) {
+      setZoom(saved.zoom);
+      setPan(saved.pan);
+      livePanRef.current = saved.pan;
+      if (worldRef.current) {
+        worldRef.current.style.transform = `translate3d(${saved.pan.x}px, ${saved.pan.y}px, 0) scale(${saved.zoom})`;
+      }
+    } else {
+      centerAndBalanceViewRef.current(true);
+    }
+  }, [activeTabId, setZoom]);
+
+  // Keep Root node anchored at its exact screen position when adding/deleting/toggling nodes
+  useLayoutEffect(() => {
+    if (!rootItem) return;
+
+    if (autoLayoutTrigger !== lastAutoLayoutTriggerRef.current) {
+      lastAutoLayoutTriggerRef.current = autoLayoutTrigger;
+      prevRootWorldPosRef.current = {
+        tabId: activeTabId,
+        x: rootItem.x,
+        y: rootItem.y,
+      };
+      skipNextAnchorRef.current = false;
+      return;
+    }
+
+    const prev = prevRootWorldPosRef.current;
+    if (!prev || prev.tabId !== activeTabId || skipNextAnchorRef.current) {
+      prevRootWorldPosRef.current = {
+        tabId: activeTabId,
+        x: rootItem.x,
+        y: rootItem.y,
+      };
+      skipNextAnchorRef.current = false;
+      return;
+    }
+
+    const dx = rootItem.x - prev.x;
+    const dy = rootItem.y - prev.y;
+
+    if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) {
+      const curZoom = zoomRef.current;
+      const curPan = livePanRef.current;
+      const nextPan = {
+        x: curPan.x - dx * curZoom,
+        y: curPan.y - dy * curZoom,
+      };
+      livePanRef.current = nextPan;
+      panRef.current = nextPan;
+      if (worldRef.current) {
+        worldRef.current.style.transform = `translate3d(${nextPan.x}px, ${nextPan.y}px, 0) scale(${curZoom})`;
+      }
+      setPan(nextPan);
+    }
+
+    prevRootWorldPosRef.current = {
+      tabId: activeTabId,
+      x: rootItem.x,
+      y: rootItem.y,
+    };
+  }, [activeTabId, autoLayoutTrigger, rootItem]);
+
+  // Prune deleted node entries from measuredHeights so long editing sessions don't retain stale keys
+  useEffect(() => {
+    const validIds = new Set<string>();
+    const collect = (n: MindmapNode) => {
+      validIds.add(n.id);
+      n.children.forEach(collect);
+    };
+    collect(root);
+    setMeasuredHeights((prev) => {
+      let removed = false;
+      for (const k of Object.keys(prev)) {
+        if (!validIds.has(k)) {
+          removed = true;
+          break;
+        }
+      }
+      if (!removed) return prev;
+      const next: Record<string, number> = {};
+      for (const [k, v] of Object.entries(prev)) {
+        if (validIds.has(k)) next[k] = v;
+      }
+      return next;
+    });
+  }, [root]);
 
   useEffect(() => {
     if (!focusNodeRequest || !containerRef.current) return;
@@ -1161,12 +1306,61 @@ export const MindmapCanvas: React.FC<MindmapCanvasProps> = ({
     if (isOutOfView) {
       const nodeCenterX = targetItem.x + targetItem.width / 2;
       const nodeCenterY = targetItem.y + targetItem.height / 2;
-      setPan({
+      const nextPan = {
         x: Math.round(containerW / 2 - nodeCenterX * curZoom),
         y: Math.round(containerH / 2 - nodeCenterY * curZoom),
-      });
+      };
+      livePanRef.current = nextPan;
+      panRef.current = nextPan;
+      setPan(nextPan);
     }
   }, [focusNodeRequest]);
+
+  // Zoom in/out anchored on the currently selected node (Ctrl + ArrowUp / ArrowDown)
+  useEffect(() => {
+    if (!zoomAtNodeRequest || !containerRef.current) return;
+    const targetItem =
+      flatNodesRef.current.find((item) => item.node.id === zoomAtNodeRequest.id) ||
+      flatNodesRef.current.find((item) => item.isRoot);
+    if (!targetItem) return;
+
+    const curZoom = zoomRef.current;
+    const nextZoom = Number(
+      Math.min(2.5, Math.max(0.3, curZoom + zoomAtNodeRequest.delta * 0.1)).toFixed(2)
+    );
+    if (Math.abs(nextZoom - curZoom) < 0.001) return;
+
+    const containerW = containerRef.current.clientWidth || 850;
+    const containerH = containerRef.current.clientHeight || 720;
+    const wx = targetItem.x + targetItem.width / 2;
+    const wy = targetItem.y + targetItem.height / 2;
+    const curPan = livePanRef.current;
+
+    const curScreenX = wx * curZoom + curPan.x;
+    const curScreenY = wy * curZoom + curPan.y;
+    const isVisible =
+      curScreenX >= 0 &&
+      curScreenX <= containerW &&
+      curScreenY >= 0 &&
+      curScreenY <= containerH;
+
+    const anchorX = isVisible ? curScreenX : containerW / 2;
+    const anchorY = isVisible ? curScreenY : containerH / 2;
+
+    const nextPan = {
+      x: Math.round(anchorX - wx * nextZoom),
+      y: Math.round(anchorY - wy * nextZoom),
+    };
+
+    zoomRef.current = nextZoom;
+    livePanRef.current = nextPan;
+    panRef.current = nextPan;
+    if (worldRef.current) {
+      worldRef.current.style.transform = `translate3d(${nextPan.x}px, ${nextPan.y}px, 0) scale(${nextZoom})`;
+    }
+    setZoom(nextZoom);
+    setPan(nextPan);
+  }, [zoomAtNodeRequest, setZoom]);
 
   // Handle Canvas Panning & Right-Click Gesture Start on Canvas
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -1288,6 +1482,16 @@ export const MindmapCanvas: React.FC<MindmapCanvasProps> = ({
   const cancelEditing = useCallback(() => {
     setEditingNodeId(null);
   }, []);
+
+  // Trigger inline editing from Ctrl + Enter shortcut
+  useEffect(() => {
+    if (!editNodeRequest) return;
+    const target = findNodeById(root, editNodeRequest.id);
+    if (target) {
+      startEditing(target);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editNodeRequest]);
 
   // Mouse-based Drag and Drop & Right-Click Gesture (Horizontal = Child, Vertical = Sibling)
   // Only attach global window mousemove/mouseup listeners while a drag or gesture is actively initiated!

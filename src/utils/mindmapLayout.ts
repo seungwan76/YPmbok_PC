@@ -292,6 +292,10 @@ export function computeMindmapLayout(
     string,
     { baseBand: number; topOverflow: number; bottomOverflow: number }
   >();
+  // Tracks intrinsic subtree height WITHOUT transient overlay clearances (selection quick-action
+  // popup, focus ring, overdue/search badge) so selecting a node never flips Level-1 branches
+  // between the left and right sides in balanced mode.
+  const baseSubtreeHeights = new Map<string, number>();
 
   // Step 1: Build recursive measurement tree and compute exact subtree heights
   function buildMeasuredTree(
@@ -320,6 +324,7 @@ export function computeMindmapLayout(
     const extraBottom = Math.max(0, extraBottomSpaces?.[node.id] ?? 0);
 
     if (node.collapsed || node.children.length === 0) {
+      baseSubtreeHeights.set(node.id, height);
       const subtreeHeight = extraTop + height + extraBottom;
       if (extraTop > 0 || extraBottom > 0) {
         spaceMeta.set(node.id, {
@@ -351,9 +356,17 @@ export function computeMindmapLayout(
       (sum, c, i) => sum + c.subtreeHeight + (i > 0 ? verticalGap : 0),
       0
     );
+    const baseChildrenHeight = childItems.reduce(
+      (sum, c, i) =>
+        sum +
+        (baseSubtreeHeights.get(c.node.id) ?? c.subtreeHeight) +
+        (i > 0 ? verticalGap : 0),
+      0
+    );
 
     // Subtree height must be at least as tall as the node itself plus any top/bottom overlay overflow
     const baseBand = Math.max(height, totalChildrenHeight);
+    baseSubtreeHeights.set(node.id, Math.max(height, baseChildrenHeight));
     const topOverflow =
       extraTop > 0 ? Math.max(0, (height - baseBand) / 2 + extraTop) : 0;
     const bottomOverflow =
@@ -384,9 +397,14 @@ export function computeMindmapLayout(
   let leftBranches: PositionedNode[] = [];
 
   if (mode === 'balanced' && rootItem.children.length >= 2) {
-    const partitioned = partitionBranchesBalanced(rootItem.children);
-    rightBranches = partitioned.rightBranches;
-    leftBranches = partitioned.leftBranches;
+    const partitioned = partitionBranchesBalanced(
+      rootItem.children.map((b) => ({
+        item: b,
+        subtreeHeight: baseSubtreeHeights.get(b.node.id) ?? b.subtreeHeight,
+      }))
+    );
+    rightBranches = partitioned.rightBranches.map((p) => p.item);
+    leftBranches = partitioned.leftBranches.map((p) => p.item);
 
     // Mark left branches and their descendants with 'left' direction
     const setDirectionRecursive = (item: PositionedNode, dir: LayoutDirection) => {
@@ -423,7 +441,7 @@ export function computeMindmapLayout(
   const rightColumnX = new Map<number, number>();
   const leftColumnRightEdgeX = new Map<number, number>();
 
-  const rootX = mode === 'balanced' && leftBranches.length > 0 ? 1200 : 80;
+  const rootX = mode === 'balanced' ? 1200 : 80;
   let currentRightX = rootX + rootItem.width + HORIZONTAL_GAP;
   for (let d = 1; d <= 12; d++) {
     rightColumnX.set(d, currentRightX);
@@ -603,4 +621,257 @@ export function findOverlappingNodePairs(
     }
   }
   return overlaps;
+}
+
+export type ArrowNavDirection = 'up' | 'down' | 'left' | 'right';
+
+/**
+ * Find the best adjacent visible node when navigating with keyboard arrow keys.
+ * Works seamlessly across both `balanced` (left/right branches) and `tree` layouts.
+ */
+export function findAdjacentNodeInDirection(
+  nodes: PositionedNode[],
+  currentNodeId: string,
+  direction: ArrowNavDirection
+): string | null {
+  const current = nodes.find((n) => n.node.id === currentNodeId);
+  if (!current || nodes.length <= 1) return null;
+
+  const curCx = current.x + current.width / 2;
+  const curCy = current.y + current.height / 2;
+
+  const isHorizontal = direction === 'left' || direction === 'right';
+
+  if (isHorizontal) {
+    const dirSign = direction === 'right' ? 1 : -1;
+
+    // 1. Prefer direct child lying on the target side
+    if (current.children.length > 0) {
+      const sideChildren = current.children.filter((c) => {
+        const cCx = c.x + c.width / 2;
+        return dirSign > 0 ? cCx > curCx : cCx < curCx;
+      });
+      if (sideChildren.length > 0) {
+        sideChildren.sort((a, b) => a.y - b.y);
+        return sideChildren[0].node.id;
+      }
+    }
+
+    // 2. Prefer direct parent lying on the target side (e.g. moving toward root)
+    const parent = nodes.find((n) =>
+      n.children.some((c) => c.node.id === currentNodeId)
+    );
+    if (parent) {
+      const pCx = parent.x + parent.width / 2;
+      if ((dirSign > 0 && pCx > curCx) || (dirSign < 0 && pCx < curCx)) {
+        return parent.node.id;
+      }
+    }
+
+    // 3. Fallback: nearest node strictly in the target horizontal half-plane
+    let bestId: string | null = null;
+    let bestScore = Infinity;
+    for (const candidate of nodes) {
+      if (candidate.node.id === currentNodeId) continue;
+      const cCx = candidate.x + candidate.width / 2;
+      const cCy = candidate.y + candidate.height / 2;
+      const dx = (cCx - curCx) * dirSign;
+      if (dx <= 10) continue;
+      const dy = Math.abs(cCy - curCy);
+      const score = dx + dy * 2.5;
+      if (score < bestScore) {
+        bestScore = score;
+        bestId = candidate.node.id;
+      }
+    }
+    return bestId;
+  }
+
+  // Vertical navigation (up / down)
+  // Step 1: Prefer the immediately adjacent visible sibling under the same parent
+  const dirSign = direction === 'down' ? 1 : -1;
+  const parentNode = nodes.find((n) =>
+    n.children.some((c) => c.node.id === currentNodeId)
+  );
+  if (parentNode && parentNode.children.length > 1) {
+    const sameSideSiblings = parentNode.children
+      .filter((c) => c.direction === current.direction)
+      .sort((a, b) => a.y - b.y);
+    const siblingIdx = sameSideSiblings.findIndex(
+      (c) => c.node.id === currentNodeId
+    );
+    const targetSiblingIdx = siblingIdx + dirSign;
+    if (
+      siblingIdx >= 0 &&
+      targetSiblingIdx >= 0 &&
+      targetSiblingIdx < sameSideSiblings.length
+    ) {
+      return sameSideSiblings[targetSiblingIdx].node.id;
+    }
+  }
+
+  // Collect ancestors & descendants of `current` so vertical cross-branch jumps
+  // don't awkwardly bounce into the node's own parent or children
+  const excludedIds = new Set<string>([currentNodeId]);
+  const collectDescendants = (item: PositionedNode) => {
+    for (const c of item.children) {
+      excludedIds.add(c.node.id);
+      collectDescendants(c);
+    }
+  };
+  collectDescendants(current);
+
+  let walkId: string | null = currentNodeId;
+  while (walkId) {
+    const anc = nodes.find((n) => n.children.some((c) => c.node.id === walkId));
+    if (!anc) break;
+    excludedIds.add(anc.node.id);
+    walkId = anc.node.id;
+  }
+
+  // Step 2: Among visible nodes strictly above/below (excluding self/ancestors/descendants),
+  // prefer nodes on the same side with level <= current.node.level (smallest dy, tie-break dx),
+  // so moving up/down across branches stays at the same or shallower depth instead of diving
+  // into a deeper leaf of a neighboring branch.
+  let bestSameSideLeqId: string | null = null;
+  let bestSameSideLeqDy = Infinity;
+  let bestSameSideLeqDx = Infinity;
+
+  let bestSameSideAnyId: string | null = null;
+  let bestSameSideAnyDy = Infinity;
+  let bestSameSideAnyDx = Infinity;
+
+  let bestAnyId: string | null = null;
+  let bestAnyDy = Infinity;
+  let bestAnyDx = Infinity;
+
+  for (const candidate of nodes) {
+    if (excludedIds.has(candidate.node.id)) continue;
+    const cCx = candidate.x + candidate.width / 2;
+    const cCy = candidate.y + candidate.height / 2;
+    const dy = (cCy - curCy) * dirSign;
+    if (dy <= 4) continue;
+    const dx = Math.abs(cCx - curCx);
+
+    if (dy < bestAnyDy - 0.5 || (Math.abs(dy - bestAnyDy) <= 0.5 && dx < bestAnyDx)) {
+      bestAnyDy = dy;
+      bestAnyDx = dx;
+      bestAnyId = candidate.node.id;
+    }
+
+    const sameSide =
+      current.isRoot ||
+      candidate.isRoot ||
+      candidate.direction === current.direction;
+    if (sameSide) {
+      if (
+        dy < bestSameSideAnyDy - 0.5 ||
+        (Math.abs(dy - bestSameSideAnyDy) <= 0.5 && dx < bestSameSideAnyDx)
+      ) {
+        bestSameSideAnyDy = dy;
+        bestSameSideAnyDx = dx;
+        bestSameSideAnyId = candidate.node.id;
+      }
+
+      if (candidate.node.level <= current.node.level) {
+        if (
+          dy < bestSameSideLeqDy - 0.5 ||
+          (Math.abs(dy - bestSameSideLeqDy) <= 0.5 && dx < bestSameSideLeqDx)
+        ) {
+          bestSameSideLeqDy = dy;
+          bestSameSideLeqDx = dx;
+          bestSameSideLeqId = candidate.node.id;
+        }
+      }
+    }
+  }
+
+  if (bestSameSideLeqId) return bestSameSideLeqId;
+  if (bestSameSideAnyId) return bestSameSideAnyId;
+
+  // Step 3: Crossing sides in balanced mode (no remaining visible node on the same side).
+  // Jump to the opposite side's topmost Level-1 branch on ArrowDown (or bottommost on ArrowUp)
+  // rather than landing on an arbitrary deep leaf near the same Y coordinate.
+  if (!current.isRoot) {
+    const oppositeBranches = nodes
+      .filter(
+        (n) =>
+          !excludedIds.has(n.node.id) &&
+          !n.isRoot &&
+          n.node.level === 1 &&
+          n.direction !== current.direction
+      )
+      .sort((a, b) => a.y - b.y);
+    if (oppositeBranches.length > 0) {
+      return dirSign > 0
+        ? oppositeBranches[0].node.id
+        : oppositeBranches[oppositeBranches.length - 1].node.id;
+    }
+  }
+
+  return bestAnyId;
+}
+
+/**
+ * Determine whether pressing Left/Right arrow should expand a collapsed node
+ * based on which side of the root it lives on:
+ * - right branch + ArrowRight -> expand
+ * - left branch + ArrowLeft -> expand
+ * - collapsed root -> expand on ArrowRight (or ArrowLeft in balanced mode)
+ */
+export function shouldArrowExpandCollapsedNode(
+  positioned: PositionedNode | undefined,
+  direction: ArrowNavDirection,
+  layoutMode: LayoutMode
+): boolean {
+  if (!positioned) return false;
+  if (direction !== 'left' && direction !== 'right') return false;
+  if (positioned.node.children.length === 0 || !positioned.node.collapsed) {
+    return false;
+  }
+  if (positioned.isRoot) {
+    return direction === 'right' || layoutMode === 'balanced';
+  }
+  return (
+    (positioned.direction === 'right' && direction === 'right') ||
+    (positioned.direction === 'left' && direction === 'left')
+  );
+}
+
+/**
+ * Resolve the first child node ID to focus immediately when expanding a collapsed
+ * node via Left/Right arrow key.
+ */
+export function getExpandedFirstChildId(
+  node: MindmapNode,
+  direction: ArrowNavDirection,
+  layoutMode: LayoutMode
+): string | null {
+  if (!node.children || node.children.length === 0) return null;
+  if (node.level > 0 || layoutMode !== 'balanced' || node.children.length < 2) {
+    return node.children[0].id;
+  }
+  const half = Math.ceil(node.children.length / 2);
+  if (direction === 'left') {
+    return node.children[half]?.id ?? node.children[0].id;
+  }
+  return node.children[0].id;
+}
+
+/**
+ * Determine whether pressing Ctrl + Left/Right arrow targets the inward direction
+ * toward the root (collapse current branch & descendants, then select parent):
+ * - right branch + Ctrl+ArrowLeft -> true
+ * - left branch + Ctrl+ArrowRight -> true
+ */
+export function shouldCtrlArrowCollapseToParent(
+  positioned: PositionedNode | undefined,
+  direction: ArrowNavDirection
+): boolean {
+  if (!positioned || positioned.isRoot) return false;
+  if (direction !== 'left' && direction !== 'right') return false;
+  return (
+    (positioned.direction === 'right' && direction === 'left') ||
+    (positioned.direction === 'left' && direction === 'right')
+  );
 }

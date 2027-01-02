@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   FileJson,
   Upload,
@@ -17,6 +17,7 @@ import {
   ParsedMindmapJsonResult,
   hydrateImageStore,
   STORAGE_KEY_IMAGE_STORE,
+  stripFileExtension,
 } from '../utils/mindmapParser.ts';
 import { isFlowExportJson } from '../utils/mindmapFlowSync.ts';
 import { useFileDropZone } from '../utils/fileDrop.ts';
@@ -30,6 +31,8 @@ interface JsonAnalysisModalProps {
     imageStore?: Record<string, string>
   ) => void;
   onDetectFlowJson?: (fileName: string, content: string) => void;
+  initialFile?: File | null;
+  onConsumeInitialFile?: () => void;
 }
 
 export const JsonAnalysisModal: React.FC<JsonAnalysisModalProps> = ({
@@ -37,21 +40,28 @@ export const JsonAnalysisModal: React.FC<JsonAnalysisModalProps> = ({
   onClose,
   onApplyJson,
   onDetectFlowJson,
+  initialFile = null,
+  onConsumeInitialFile,
 }) => {
   const [selectedFileName, setSelectedFileName] = useState<string>('');
   const [rawJsonText, setRawJsonText] = useState<string>('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'markdown' | 'json'>('markdown');
 
-  // Parse result derived from rawJsonText
+  // Parse result derived from rawJsonText (fallback root title to selected filename when missing)
+  const fallbackFileTitle = useMemo(
+    () => stripFileExtension(selectedFileName),
+    [selectedFileName]
+  );
+
   const parseResult: ParsedMindmapJsonResult | null = useMemo(() => {
     if (!rawJsonText.trim()) return null;
     try {
-      return parseMindmapJson(rawJsonText);
+      return parseMindmapJson(rawJsonText, fallbackFileTitle || undefined);
     } catch {
       return null;
     }
-  }, [rawJsonText]);
+  }, [rawJsonText, fallbackFileTitle]);
 
   const readJsonFile = useCallback((file: File) => {
     const isJsonOrText =
@@ -68,6 +78,10 @@ export const JsonAnalysisModal: React.FC<JsonAnalysisModalProps> = ({
       return;
     }
 
+    setSelectedFileName(file.name);
+    setRawJsonText('');
+    setErrorMsg(null);
+
     const reader = new FileReader();
     reader.onload = (event) => {
       const content = (event.target?.result as string) || '';
@@ -82,8 +96,8 @@ export const JsonAnalysisModal: React.FC<JsonAnalysisModalProps> = ({
           onDetectFlowJson(file.name, content);
           return;
         }
-        // Validate JSON by parsing
-        const parsed = parseMindmapJson(content);
+        // Validate JSON by parsing (using filename as fallback root title if missing)
+        const parsed = parseMindmapJson(content, stripFileExtension(file.name) || undefined);
         setRawJsonText(content);
         setSelectedFileName(file.name);
         setErrorMsg(null);
@@ -108,6 +122,24 @@ export const JsonAnalysisModal: React.FC<JsonAnalysisModalProps> = ({
   }, [onDetectFlowJson]);
 
   const { isDragOver, dropZoneProps } = useFileDropZone(readJsonFile);
+
+  // Pre-load file opened from left folder explorer (with automatic Flow JSON handoff)
+  useEffect(() => {
+    if (isOpen && initialFile) {
+      readJsonFile(initialFile);
+      onConsumeInitialFile?.();
+    }
+  }, [isOpen, initialFile, readJsonFile, onConsumeInitialFile]);
+
+  // Release temporary JSON buffers when modal closes
+  useEffect(() => {
+    if (!isOpen) {
+      setSelectedFileName('');
+      setRawJsonText('');
+      setErrorMsg(null);
+      setActiveTab('markdown');
+    }
+  }, [isOpen]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {

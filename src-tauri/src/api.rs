@@ -17,8 +17,10 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
+use tokio_util::io::ReaderStream;
 use tower_http::cors::{Any, CorsLayer};
 
+use crate::folder_browser::{content_type_for_workspace_file, resolve_allowed_file};
 use crate::gemini;
 use crate::state::{write_file_atomic_async, AppState};
 
@@ -806,6 +808,58 @@ async fn post_expand_node(
     }
 }
 
+#[derive(Deserialize)]
+struct WorkspaceFileQuery {
+    path: String,
+}
+
+/// Streams a supported file (.md, .json, .pdf, .xlsx) directly from disk using a bounded
+/// 64KB ReaderStream so even 300MB PDFs never spike Rust heap memory.
+async fn get_workspace_file(
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<WorkspaceFileQuery>,
+) -> Response {
+    let requested = PathBuf::from(query.path.trim());
+    let allowed = state.get_allowed_folders();
+    let resolved = match resolve_allowed_file(&requested, &allowed) {
+        Ok(p) => p,
+        Err(err) => {
+            return (
+                StatusCode::FORBIDDEN,
+                Json(json!({ "success": false, "error": err })),
+            )
+                .into_response();
+        }
+    };
+
+    let file = match tokio::fs::File::open(&resolved).await {
+        Ok(f) => f,
+        Err(_) => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(json!({ "success": false, "error": "파일을 열 수 없습니다." })),
+            )
+                .into_response();
+        }
+    };
+
+    let content_type = content_type_for_workspace_file(&resolved);
+    let file_len = file.metadata().await.map(|m| m.len()).ok();
+    let stream = ReaderStream::with_capacity(file, 64 * 1024);
+    let body = Body::from_stream(stream);
+
+    let mut builder = Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, content_type)
+        .header(header::CACHE_CONTROL, "no-store");
+    if let Some(len) = file_len {
+        builder = builder.header(header::CONTENT_LENGTH, len.to_string());
+    }
+    builder
+        .body(body)
+        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+}
+
 pub fn build_router(state: Arc<AppState>) -> Router {
     let cors = CorsLayer::new()
         .allow_origin(Any)
@@ -823,6 +877,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/default-md", get(get_default_md))
         .route("/api/sample-data", get(get_default_md))
         .route("/api/expand-node", post(post_expand_node))
+        .route("/api/workspace-file", get(get_workspace_file))
         .route("/api/ypimg/file/{image_id}", get(get_ypimg_file))
         .layer(DefaultBodyLimit::max(LIMIT_CONTROL_BYTES));
 

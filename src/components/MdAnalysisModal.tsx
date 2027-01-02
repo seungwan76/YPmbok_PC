@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   FileCode,
   Upload,
@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import {
   analyzeMarkdownStructure,
+  stripFileExtension,
+  isPlaceholderRootTitle,
 } from '../utils/mindmapParser.ts';
 import { useFileDropZone } from '../utils/fileDrop.ts';
 
@@ -22,6 +24,8 @@ interface MdAnalysisModalProps {
   onClose: () => void;
   onApplyMarkdown: (markdown: string, documentTitle?: string) => void;
   defaultMarkdown?: string;
+  initialFile?: File | null;
+  onConsumeInitialFile?: () => void;
 }
 
 export const MdAnalysisModal: React.FC<MdAnalysisModalProps> = ({
@@ -29,17 +33,23 @@ export const MdAnalysisModal: React.FC<MdAnalysisModalProps> = ({
   onClose,
   onApplyMarkdown,
   defaultMarkdown = '',
+  initialFile = null,
+  onConsumeInitialFile,
 }) => {
   const [selectedFileName, setSelectedFileName] = useState<string>('');
   const [markdownText, setMarkdownText] = useState<string>('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const activeMd = markdownText.trim() ? markdownText : defaultMarkdown;
+  const fallbackFileTitle = useMemo(
+    () => stripFileExtension(selectedFileName),
+    [selectedFileName]
+  );
 
   const analysis = useMemo(() => {
     if (!activeMd.trim()) return null;
-    return analyzeMarkdownStructure(activeMd);
-  }, [activeMd]);
+    return analyzeMarkdownStructure(activeMd, fallbackFileTitle || undefined);
+  }, [activeMd, fallbackFileTitle]);
 
   const readMdFile = useCallback((file: File) => {
     const lowerName = file.name.toLowerCase();
@@ -55,6 +65,10 @@ export const MdAnalysisModal: React.FC<MdAnalysisModalProps> = ({
       setErrorMsg('마크다운(.md, .markdown) 또는 텍스트(.txt) 파일만 선택 가능합니다.');
       return;
     }
+
+    setSelectedFileName(file.name);
+    setMarkdownText('');
+    setErrorMsg(null);
 
     const reader = new FileReader();
     reader.onload = (event) => {
@@ -74,6 +88,23 @@ export const MdAnalysisModal: React.FC<MdAnalysisModalProps> = ({
   }, []);
 
   const { isDragOver, dropZoneProps } = useFileDropZone(readMdFile);
+
+  // Pre-load file opened from left folder explorer
+  useEffect(() => {
+    if (isOpen && initialFile) {
+      readMdFile(initialFile);
+      onConsumeInitialFile?.();
+    }
+  }, [isOpen, initialFile, readMdFile, onConsumeInitialFile]);
+
+  // Release temporary text buffers when modal closes
+  useEffect(() => {
+    if (!isOpen) {
+      setSelectedFileName('');
+      setMarkdownText('');
+      setErrorMsg(null);
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -106,9 +137,17 @@ export const MdAnalysisModal: React.FC<MdAnalysisModalProps> = ({
       setErrorMsg('분석할 .md 파일을 선택하거나 마크다운 내용을 입력해주세요.');
       return;
     }
+    const analysisTitle =
+      analysis?.title && !isPlaceholderRootTitle(analysis.title)
+        ? analysis.title
+        : '';
+    const hasExplicitH1 = targetMd
+      .split('\n')
+      .some((line) => /^#\s+.+/.test(line.trim()));
     const docTitle =
-      analysis?.title ||
-      selectedFileName.replace(/\.[^/.]+$/, '') ||
+      (hasExplicitH1 ? analysisTitle : '') ||
+      fallbackFileTitle ||
+      analysisTitle ||
       '마인드맵 문서';
     onApplyMarkdown(targetMd, docTitle);
     onClose();

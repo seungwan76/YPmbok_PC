@@ -771,6 +771,48 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [config, handleOpenFolder, persistConfig, requestCloseTab, switchSidebarTab]);
 
+  // Capture-phase Ctrl+Tab / Ctrl+Shift+Tab to cycle open document tabs even inside CodeMirror
+  useEffect(() => {
+    const onTabCycle = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || e.altKey || e.metaKey || e.key !== 'Tab') return;
+      const openTabs = tabsRef.current;
+      if (openTabs.length <= 1) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (
+        closeConfirmKey ||
+        promptState ||
+        relinkState ||
+        trashState ||
+        tableState ||
+        linkModalState ||
+        moveState ||
+        showSettings ||
+        showPdfModal
+      ) {
+        return;
+      }
+      const curIdx = openTabs.findIndex((t) => t.key === activeKeyRef.current);
+      const step = e.shiftKey ? -1 : 1;
+      const nextIdx =
+        curIdx === -1 ? 0 : (curIdx + step + openTabs.length) % openTabs.length;
+      activateTab(openTabs[nextIdx].key);
+    };
+    window.addEventListener('keydown', onTabCycle, true);
+    return () => window.removeEventListener('keydown', onTabCycle, true);
+  }, [
+    activateTab,
+    closeConfirmKey,
+    linkModalState,
+    moveState,
+    promptState,
+    relinkState,
+    showPdfModal,
+    showSettings,
+    tableState,
+    trashState,
+  ]);
+
   const handleSearch = useCallback(
     async (tagOverride?: string | null) => {
       if (!isTauriRuntime() || foldersRef.current.length === 0) return;

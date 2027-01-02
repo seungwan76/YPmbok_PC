@@ -1,5 +1,6 @@
 pub mod api;
 pub mod dialogs;
+pub mod folder_browser;
 pub mod gemini;
 pub mod pdf_extract;
 pub mod state;
@@ -1297,6 +1298,94 @@ fn desktop_reveal_file(path: String) -> serde_json::Value {
     }
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PickFolderResult {
+    canceled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
+}
+
+#[tauri::command]
+async fn desktop_pick_folder(
+    window: WebviewWindow,
+    state: State<'_, Arc<AppState>>,
+) -> Result<PickFolderResult, String> {
+    #[cfg(target_os = "windows")]
+    let owner_hwnd: isize = window.hwnd().map(|h| h.0 as isize).unwrap_or(0);
+    #[cfg(not(target_os = "windows"))]
+    let owner_hwnd: isize = {
+        let _ = &window;
+        0
+    };
+
+    let picked = tokio::task::spawn_blocking(move || {
+        crate::folder_browser::show_pick_folder_dialog(owner_hwnd, "마인드맵 파일 폴더 선택")
+    })
+    .await
+    .map_err(|e| format!("폴더 선택 대화상자 실행 오류: {e}"))?;
+
+    match picked {
+        Ok(Some(path)) => {
+            state.register_allowed_folder(&path);
+            let display = crate::folder_browser::strip_windows_verbatim_prefix(&path);
+            Ok(PickFolderResult {
+                canceled: false,
+                path: Some(display),
+                error: None,
+            })
+        }
+        Ok(None) => Ok(PickFolderResult {
+            canceled: true,
+            path: None,
+            error: None,
+        }),
+        Err(err) => Ok(PickFolderResult {
+            canceled: false,
+            path: None,
+            error: Some(err),
+        }),
+    }
+}
+
+#[tauri::command]
+async fn desktop_scan_folder(
+    state: State<'_, Arc<AppState>>,
+    path: String,
+) -> Result<crate::folder_browser::FolderScanResult, String> {
+    let target = PathBuf::from(path.trim());
+    state.register_allowed_folder(&target);
+    let scan = tokio::task::spawn_blocking(move || {
+        crate::folder_browser::scan_supported_folder(
+            &target,
+            crate::folder_browser::MAX_SCAN_DEPTH,
+            crate::folder_browser::MAX_SCAN_ENTRIES,
+        )
+    })
+    .await
+    .map_err(|e| format!("폴더 스캔 오류: {e}"))??;
+    Ok(scan)
+}
+
+#[tauri::command]
+fn desktop_remove_folder(state: State<'_, Arc<AppState>>, path: String) -> serde_json::Value {
+    state.remove_allowed_folder(&PathBuf::from(path.trim()));
+    json!({ "ok": true })
+}
+
+#[tauri::command]
+fn desktop_register_folders(
+    state: State<'_, Arc<AppState>>,
+    paths: Vec<String>,
+) -> serde_json::Value {
+    for p in paths {
+        state.register_allowed_folder(&PathBuf::from(p.trim()));
+    }
+    json!({ "ok": true })
+}
+
 #[tauri::command]
 fn desktop_flush_mindmap(state: State<'_, Arc<AppState>>) -> serde_json::Value {
     state.flush_mindmap_sync();
@@ -1604,6 +1693,10 @@ pub fn run() {
             desktop_set_zoom,
             desktop_save_file,
             desktop_reveal_file,
+            desktop_pick_folder,
+            desktop_scan_folder,
+            desktop_remove_folder,
+            desktop_register_folders,
             desktop_flush_mindmap,
             open_external_url,
             open_api_key_dialog,

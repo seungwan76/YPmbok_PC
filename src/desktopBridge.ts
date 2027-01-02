@@ -206,6 +206,33 @@ function installTauriDesktopBridge() {
     revealFile: (path: string): Promise<{ ok: boolean; error?: string }> =>
       invoke('desktop_reveal_file', { path }),
 
+    pickFolder: (): Promise<{
+      canceled: boolean;
+      path?: string;
+      error?: string;
+    }> => invoke('desktop_pick_folder'),
+
+    scanFolder: (
+      path: string
+    ): Promise<{
+      root: {
+        name: string;
+        path: string;
+        isDir: boolean;
+        ext?: string;
+        size?: number;
+        children?: any[];
+      };
+      fileCount: number;
+      truncated: boolean;
+    }> => invoke('desktop_scan_folder', { path }),
+
+    removeFolder: (path: string): Promise<{ ok: boolean }> =>
+      invoke('desktop_remove_folder', { path }),
+
+    registerFolders: (paths: string[]): Promise<{ ok: boolean }> =>
+      invoke('desktop_register_folders', { paths }),
+
     // API key dialog helpers
     submitApiKey: (
       key: string

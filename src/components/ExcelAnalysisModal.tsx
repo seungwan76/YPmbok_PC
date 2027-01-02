@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   FileSpreadsheet,
   Upload,
@@ -22,12 +22,16 @@ interface ExcelAnalysisModalProps {
   isOpen: boolean;
   onClose: () => void;
   onApplyExcel: (markdown: string, documentTitle?: string) => void;
+  initialFile?: File | null;
+  onConsumeInitialFile?: () => void;
 }
 
 export const ExcelAnalysisModal: React.FC<ExcelAnalysisModalProps> = ({
   isOpen,
   onClose,
   onApplyExcel,
+  initialFile = null,
+  onConsumeInitialFile,
 }) => {
   const [selectedFileName, setSelectedFileName] = useState<string>('');
   const [rawBytes, setRawBytes] = useState<Uint8Array | null>(null);
@@ -73,6 +77,12 @@ export const ExcelAnalysisModal: React.FC<ExcelAnalysisModalProps> = ({
         return;
       }
 
+      setSelectedFileName(file.name);
+      setRawBytes(null);
+      setParseResult(null);
+      setMarkdownText('');
+      setErrorMsg(null);
+
       const reader = new FileReader();
       reader.onload = async (event) => {
         const buf = event.target?.result as ArrayBuffer | null;
@@ -95,6 +105,25 @@ export const ExcelAnalysisModal: React.FC<ExcelAnalysisModalProps> = ({
 
   const { isDragOver, dropZoneProps } = useFileDropZone(readExcelFile);
 
+  // Pre-load file opened from left folder explorer
+  useEffect(() => {
+    if (isOpen && initialFile) {
+      readExcelFile(initialFile);
+      onConsumeInitialFile?.();
+    }
+  }, [isOpen, initialFile, readExcelFile, onConsumeInitialFile]);
+
+  // Release temporary raw Excel bytes & parse cache when modal closes
+  useEffect(() => {
+    if (!isOpen) {
+      setSelectedFileName('');
+      setRawBytes(null);
+      setParseResult(null);
+      setMarkdownText('');
+      setErrorMsg(null);
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -115,10 +144,12 @@ export const ExcelAnalysisModal: React.FC<ExcelAnalysisModalProps> = ({
       setErrorMsg('분석할 .xlsx 파일을 먼저 선택해주세요.');
       return;
     }
+    const rawDocTitle = parseResult?.documentTitle?.trim() || '';
+    const fileBase = selectedFileName.replace(/\.[^/.]+$/, '').trim();
     const docTitle =
-      parseResult?.documentTitle ||
-      selectedFileName.replace(/\.[^/.]+$/, '') ||
-      '엑셀 마인드맵';
+      rawDocTitle && rawDocTitle !== '엑셀 마인드맵' && rawDocTitle !== '새 마인드맵' && rawDocTitle !== '마인드맵'
+        ? rawDocTitle
+        : fileBase || rawDocTitle || '엑셀 마인드맵';
     onApplyExcel(targetMd, docTitle);
     onClose();
   };

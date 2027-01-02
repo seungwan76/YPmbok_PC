@@ -36,10 +36,12 @@ interface FlowSyncModalProps {
   currentDocumentTitle: string;
   initialFlowFile?: { fileName: string; content: string } | null;
   onConsumeInitialFlowFile?: () => void;
+  /** When true (opened directly from Left Folder Explorer), start from a fresh root named after the Flow JSON file instead of merging into the previously open tab. */
+  defaultCreateNewFromFile?: boolean;
   onApplySyncedMarkdown: (
     markdown: string,
     documentTitle?: string,
-    options?: { isExternalMdTarget?: boolean }
+    options?: { isExternalMdTarget?: boolean; openInNewTab?: boolean }
   ) => void;
 }
 
@@ -76,6 +78,7 @@ export const FlowSyncModal: React.FC<FlowSyncModalProps> = ({
   currentDocumentTitle,
   initialFlowFile,
   onConsumeInitialFlowFile,
+  defaultCreateNewFromFile = false,
   onApplySyncedMarkdown,
 }) => {
   const [flowFileName, setFlowFileName] = useState<string>('');
@@ -87,8 +90,14 @@ export const FlowSyncModal: React.FC<FlowSyncModalProps> = ({
   const [activeTab, setActiveTab] = useState<'diff' | 'markdown' | 'json'>('diff');
   const [downloadedMd, setDownloadedMd] = useState<boolean>(false);
 
-  // Optional external target .md file (defaults to currently open mindmap when null)
+  // Optional external target .md file (defaults to currently open mindmap when null,
+  // or fresh empty root named after the Flow JSON file when opened from Explorer)
   const [externalMdTarget, setExternalMdTarget] = useState<{
+    fileName: string;
+    documentTitle: string;
+    root: MindmapNode;
+  } | null>(null);
+  const [standaloneFileTarget, setStandaloneFileTarget] = useState<{
     fileName: string;
     documentTitle: string;
     root: MindmapNode;
@@ -97,9 +106,17 @@ export const FlowSyncModal: React.FC<FlowSyncModalProps> = ({
   const flowInputRef = useRef<HTMLInputElement | null>(null);
   const mdInputRef = useRef<HTMLInputElement | null>(null);
 
-  const targetRoot = externalMdTarget ? externalMdTarget.root : currentRoot;
+  const effectiveStandalone =
+    !externalMdTarget && standaloneFileTarget ? standaloneFileTarget : null;
+  const targetRoot = externalMdTarget
+    ? externalMdTarget.root
+    : effectiveStandalone
+    ? effectiveStandalone.root
+    : currentRoot;
   const targetTitle = externalMdTarget
     ? externalMdTarget.documentTitle
+    : effectiveStandalone
+    ? effectiveStandalone.documentTitle
     : currentDocumentTitle;
   const targetStats = useMemo(() => countNodes(targetRoot), [targetRoot]);
 
@@ -108,10 +125,26 @@ export const FlowSyncModal: React.FC<FlowSyncModalProps> = ({
     if (!isOpen || !initialFlowFile) return;
     try {
       const parsed = parseFlowExportJson(initialFlowFile.content);
+      const cleanBaseTitle =
+        initialFlowFile.fileName.replace(/\.[^/.]+$/, '').trim() || 'Flow 마인드맵';
+      const nextRoot = defaultCreateNewFromFile
+        ? parseMarkdownToMindmap(`# ${cleanBaseTitle}\n`)
+        : targetRoot;
+
+      if (defaultCreateNewFromFile) {
+        setStandaloneFileTarget({
+          fileName: initialFlowFile.fileName,
+          documentTitle: cleanBaseTitle,
+          root: nextRoot,
+        });
+      } else {
+        setStandaloneFileTarget(null);
+      }
+
       setRawFlowJsonText(initialFlowFile.content);
       setFlowFileName(initialFlowFile.fileName);
       setParsedFlow(parsed);
-      setSelectedMemberId(resolveDefaultFlowMemberId(targetRoot, parsed.members));
+      setSelectedMemberId(resolveDefaultFlowMemberId(nextRoot, parsed.members));
       setErrorMsg(null);
       setActiveTab('diff');
     } catch (err: any) {
@@ -119,7 +152,21 @@ export const FlowSyncModal: React.FC<FlowSyncModalProps> = ({
     } finally {
       onConsumeInitialFlowFile?.();
     }
-  }, [isOpen, initialFlowFile, onConsumeInitialFlowFile, targetRoot]);
+  }, [isOpen, initialFlowFile, onConsumeInitialFlowFile, defaultCreateNewFromFile, targetRoot]);
+
+  // Release temporary buffers when modal closes to prevent memory leaks & stale targets
+  useEffect(() => {
+    if (!isOpen) {
+      setFlowFileName('');
+      setRawFlowJsonText('');
+      setParsedFlow(null);
+      setExternalMdTarget(null);
+      setStandaloneFileTarget(null);
+      setErrorMsg(null);
+      setActiveTab('diff');
+      setDownloadedMd(false);
+    }
+  }, [isOpen]);
 
   const syncResult: FlowSyncResult | null = useMemo(() => {
     if (!parsedFlow) return null;
@@ -244,6 +291,7 @@ export const FlowSyncModal: React.FC<FlowSyncModalProps> = ({
     }
     onApplySyncedMarkdown(syncResult.markdown, targetTitle, {
       isExternalMdTarget: Boolean(externalMdTarget),
+      openInNewTab: Boolean(externalMdTarget || effectiveStandalone),
     });
     onClose();
   };
@@ -303,7 +351,11 @@ export const FlowSyncModal: React.FC<FlowSyncModalProps> = ({
               <FileText className="w-4 h-4 text-emerald-600 shrink-0" />
               <div className="min-w-0">
                 <div className="text-[10px] font-semibold text-slate-500">
-                  {externalMdTarget ? '선택한 대상 .md 파일' : '반영 대상 (현재 열린 마인드맵)'}
+                  {externalMdTarget
+                    ? '선택한 대상 .md 파일'
+                    : effectiveStandalone
+                    ? '새 탭으로 생성될 마인드맵 (파일명 기준)'
+                    : '반영 대상 (현재 열린 마인드맵)'}
                 </div>
                 <div
                   className="font-bold text-slate-800 text-xs truncate max-w-[320px]"

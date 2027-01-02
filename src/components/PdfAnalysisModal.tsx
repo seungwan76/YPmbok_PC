@@ -15,12 +15,16 @@ interface PdfAnalysisModalProps {
   isOpen: boolean;
   onClose: () => void;
   onApplyMarkdown: (markdown: string, documentTitle?: string) => void;
+  initialFile?: File | null;
+  onConsumeInitialFile?: () => void;
 }
 
 export const PdfAnalysisModal: React.FC<PdfAnalysisModalProps> = ({
   isOpen,
   onClose,
   onApplyMarkdown,
+  initialFile = null,
+  onConsumeInitialFile,
 }) => {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [customPrompt, setCustomPrompt] = useState('');
@@ -64,6 +68,26 @@ export const PdfAnalysisModal: React.FC<PdfAnalysisModalProps> = ({
     setSelectedFile(file);
     setErrorMsg(null);
   }, []);
+
+  // Pre-load file opened from left folder explorer
+  useEffect(() => {
+    if (isOpen && initialFile) {
+      acceptPdfFile(initialFile);
+      onConsumeInitialFile?.();
+    }
+  }, [isOpen, initialFile, acceptPdfFile, onConsumeInitialFile]);
+
+  // Release temporary buffers when modal closes to prevent memory retention
+  useEffect(() => {
+    if (!isOpen) {
+      setSelectedFile(null);
+      setPreviewMd(null);
+      setDocName('');
+      setLoadingStage('');
+      setErrorMsg(null);
+      setInlineApiKey('');
+    }
+  }, [isOpen]);
 
   const { isDragOver, dropZoneProps } = useFileDropZone(acceptPdfFile);
 
@@ -209,7 +233,10 @@ export const PdfAnalysisModal: React.FC<PdfAnalysisModalProps> = ({
 
   const handleApply = () => {
     if (previewMd) {
-      onApplyMarkdown(previewMd, docName);
+      const fallbackTitle =
+        docName ||
+        (selectedFile ? selectedFile.name.replace(/\.[^/.]+$/, '').trim() : '');
+      onApplyMarkdown(previewMd, fallbackTitle);
       onClose();
     }
   };

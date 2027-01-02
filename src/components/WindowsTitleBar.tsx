@@ -52,6 +52,25 @@ declare global {
         error?: string;
       }>;
       revealFile?: (path: string) => Promise<{ ok: boolean; error?: string }>;
+      pickFolder?: () => Promise<{
+        canceled: boolean;
+        path?: string;
+        error?: string;
+      }>;
+      scanFolder?: (path: string) => Promise<{
+        root: {
+          name: string;
+          path: string;
+          isDir: boolean;
+          ext?: string;
+          size?: number;
+          children?: any[];
+        };
+        fileCount: number;
+        truncated: boolean;
+      }>;
+      removeFolder?: (path: string) => Promise<{ ok: boolean }>;
+      registerFolders?: (paths: string[]) => Promise<{ ok: boolean }>;
     };
   }
 }

@@ -2,7 +2,7 @@ use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use chrono::Utc;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -166,6 +166,7 @@ pub struct AppState {
     api_base_url: RwLock<String>,
     current_zoom: Mutex<f64>,
     last_save_dir: Mutex<Option<PathBuf>>,
+    allowed_folders: Mutex<HashSet<PathBuf>>,
     ypimg: Mutex<YpimgInner>,
     mindmap: Mutex<MindmapCache>,
     flush_notify: Arc<Notify>,
@@ -245,6 +246,7 @@ impl AppState {
             api_base_url: RwLock::new(String::new()),
             current_zoom: Mutex::new(1.0),
             last_save_dir: Mutex::new(None),
+            allowed_folders: Mutex::new(HashSet::new()),
             ypimg: Mutex::new(YpimgInner::new()),
             mindmap: Mutex::new(MindmapCache {
                 in_memory: None,
@@ -397,6 +399,36 @@ impl AppState {
         self.api_base_url
             .read()
             .map(|g| g.clone())
+            .unwrap_or_default()
+    }
+
+    // -------------------------------------------------------------------------
+    // Workspace opened folders registry (used to authorize /api/workspace-file)
+    // -------------------------------------------------------------------------
+
+    pub fn register_allowed_folder(&self, folder: &Path) {
+        if let Ok(canon) = fs::canonicalize(folder) {
+            if canon.is_dir() {
+                if let Ok(mut guard) = self.allowed_folders.lock() {
+                    guard.insert(canon);
+                }
+            }
+        }
+    }
+
+    pub fn remove_allowed_folder(&self, folder: &Path) {
+        if let Ok(mut guard) = self.allowed_folders.lock() {
+            if let Ok(canon) = fs::canonicalize(folder) {
+                guard.remove(&canon);
+            }
+            guard.remove(folder);
+        }
+    }
+
+    pub fn get_allowed_folders(&self) -> Vec<PathBuf> {
+        self.allowed_folders
+            .lock()
+            .map(|g| g.iter().cloned().collect())
             .unwrap_or_default()
     }
 
